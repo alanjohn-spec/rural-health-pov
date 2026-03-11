@@ -21,7 +21,7 @@ async function callClaude(system, userMessage, max_tokens = 4000) {
 
   const data = await response.json();
   const text = data.content?.[0]?.text || "";
-  const clean = text.replace(/```json\n?|\n?```/g, "").trim();
+  const clean = text.replace(/```json[\r\n]?|[\r\n]?```/g, "").trim();
 
   try {
     return JSON.parse(clean);
@@ -235,9 +235,7 @@ Return this exact JSON structure:
 
   const data = await response.json();
   const text = data.content?.find(b => b.type === "text")?.text || data.content?.[0]?.text || "";
-  const clean = text.replace(/```json
-?|
-?```/g, "").trim();
+  const clean = text.replace(/```json[\r\n]?|[\r\n]?```/g, "").trim();
   try {
     return JSON.parse(clean);
   } catch {
