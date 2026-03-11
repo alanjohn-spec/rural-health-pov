@@ -1,7 +1,7 @@
 // api/analyze.js - Vercel Serverless Function
 // API key lives in Vercel environment variables - never exposed to frontend
 
-export const config = { maxDuration: 30 };
+export const config = { maxDuration: 60 };
 
 export default async function handler(req, res) {
   // CORS headers
