@@ -138,8 +138,8 @@ Respond ONLY with valid JSON. No markdown, no preamble.`;
   const phase1Prompt = `${orgContext}
 ${docNote}
 
-Return ONLY this JSON (4 keyFindings, 4-5 healthIndicators, 4-5 gaps):
-{"landscape":{"summary":"3-sentence executive-level overview naming ${counties} with data citations","keyFindings":["county-specific finding — Source: dataset year | VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"],"healthIndicators":[{"metric":string,"value":number,"state_avg":number,"national_avg":number,"unit":string,"source":string,"direction":"worse|better|neutral","county":string,"dataType":"VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"}]},"gaps":[{"domain":string,"severity":number,"currentState":string,"evidence":string,"communityImpact":string,"source":string,"dataStatus":"VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"}]}`;
+Return ONLY this JSON (3 keyFindings, 4 healthIndicators, 4 gaps, all string values ≤20 words):
+{"landscape":{"summary":"2-sentence overview naming ${counties} with data citations","keyFindings":["finding — Source: dataset | VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"],"healthIndicators":[{"metric":string,"value":number,"state_avg":number,"unit":string,"source":string,"direction":"worse|better|neutral","county":string,"dataType":"VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"}]},"gaps":[{"domain":string,"severity":number,"currentState":string,"communityImpact":string,"source":string,"dataStatus":"VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"}]}`;
 
   progress(5, "Retrieving county health indicators...");
   const phase1Content = [...docBlocks, { type: "text", text: phase1Prompt }];
@@ -167,8 +167,8 @@ Respond ONLY with valid JSON. No markdown, no preamble.`;
 PHASE 1 GAPS: ${JSON.stringify(phase1Summary)}
 ${modeledGaps.length > 0 ? `LOW-CONFIDENCE AREAS (MODELED PROJECTION): ${modeledGaps.join(", ")}` : ""}
 
-Return ONLY this JSON:
-{"executiveSnapshot":{"topOpportunities":[string],"estimatedFundingRange":string,"urgentAction":string,"thirtySecondSummary":string},"opportunityHeatmap":[{"domain":string,"gapSeverity":"Low|Moderate|High|Critical","fundingAlignment":"Strong|Moderate|Limited","primaryProgram":string}],"gapEnhancements":[{"domain":"(match Phase 1 domain)","communityImpact":string,"federalMandateLink":string,"medicaidRiskFlag":boolean,"medicaidContext":string|null}],"opportunityScore":{"total":number,"interpretation":"HIGH OPPORTUNITY|MODERATE OPPORTUNITY|EMERGING OPPORTUNITY","components":[{"name":string,"score":number,"description":string}],"stateRHTPReadiness":{"score":number,"allocation":string|null,"priorityAreaAlignment":[string],"subrecipientPathway":string|null,"urgentAction":string},"summary":string}}`;
+Return ONLY this JSON (all string values ≤15 words except thirtySecondSummary ≤40 words, summary ≤30 words):
+{"executiveSnapshot":{"topOpportunities":[string],"estimatedFundingRange":string,"urgentAction":string,"thirtySecondSummary":string},"opportunityHeatmap":[{"domain":string,"gapSeverity":"Low|Moderate|High|Critical","fundingAlignment":"Strong|Moderate|Limited","primaryProgram":string}],"gapEnhancements":[{"domain":"(match Phase 1 domain)","communityImpact":string,"medicaidRiskFlag":boolean,"medicaidContext":string|null}],"opportunityScore":{"total":number,"interpretation":"HIGH OPPORTUNITY|MODERATE OPPORTUNITY|EMERGING OPPORTUNITY","components":[{"name":string,"score":number,"description":string}],"stateRHTPReadiness":{"score":number,"allocation":string|null,"priorityAreaAlignment":[string],"subrecipientPathway":string|null,"urgentAction":string},"summary":string}}`;
 
   progress(40, "Mapping RHTP funding pathways...");
   const phase2Content = [...docBlocks, { type: "text", text: phase2Prompt }];
@@ -231,8 +231,8 @@ STRATEGIC CONTEXT:
 - Top Opportunities: ${(summaryData.executiveSnapshot?.topOpportunities || []).join("; ")}
 - Gap Domains: ${(summaryData.gaps || []).map(g => g.domain + " (severity " + g.severity + ")").join(", ")}
 
-Return ONLY this JSON (3 initiatives max, 6 metrics total max, 2 timeline actions per phase max):
-{"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"problem":string,"approach":string,"outcome":string,"federal_alignment":[string],"federalMandateContext":string,"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"implementationTimeline":{"phase1":{"label":"0–6 months","focus":string,"actions":[string]},"phase2":{"label":"6–18 months","focus":string,"actions":[string]},"phase3":{"label":"18–36 months","focus":string,"actions":[string]}},"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"method":string,"source":string,"domain":string,"timeframe":string}],"technologyEnablement":{"summary":string,"capabilities":[{"area":string,"description":string}]}}`;
+Return ONLY this JSON (3 initiatives, 5 metrics total, 2 actions per timeline phase, 2 tech capabilities, all strings ≤20 words):
+{"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"approach":string,"outcome":string,"federal_alignment":[string],"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"implementationTimeline":{"phase1":{"label":"0–6 months","focus":string,"actions":[string]},"phase2":{"label":"6–18 months","focus":string,"actions":[string]},"phase3":{"label":"18–36 months","focus":string,"actions":[string]}},"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"source":string,"domain":string,"timeframe":string}],"technologyEnablement":{"summary":string,"capabilities":[{"area":string,"description":string}]}}`;
 
   progress(20, "Generating initiatives & roadmap...");
   const phase3 = await callAnalyze(phase3System, [{ type: "text", text: phase3Prompt }], 3500, "haiku");
