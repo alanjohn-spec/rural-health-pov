@@ -16,9 +16,16 @@ export default async function handler(req, res) {
   if (!apiKey) return res.status(500).json({ error: "API key not configured on server" });
 
   try {
-    const { messages, system, max_tokens = 4000, mode } = req.body;
+    const { messages, system, max_tokens = 4000, model } = req.body;
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+    // Model routing: caller specifies "haiku" or "sonnet"; default to sonnet
+    const MODEL_MAP = {
+      haiku: "claude-haiku-4-5-20251001",
+      sonnet: "claude-sonnet-4-20250514"
+    };
+    const selectedModel = MODEL_MAP[model] || "claude-sonnet-4-20250514";
+
+    const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -26,19 +33,19 @@ export default async function handler(req, res) {
         "anthropic-version": "2023-06-01"
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-20250514",
+        model: selectedModel,
         max_tokens,
         system,
         messages
       })
     });
 
-    if (!response.ok) {
-      const err = await response.json();
-      return res.status(response.status).json({ error: err.error?.message || "Claude API error" });
+    if (!anthropicRes.ok) {
+      const err = await anthropicRes.json();
+      return res.status(anthropicRes.status).json({ error: err.error?.message || "Claude API error" });
     }
 
-    const data = await response.json();
+    const data = await anthropicRes.json();
     return res.status(200).json(data);
 
   } catch (err) {

@@ -73,44 +73,54 @@ Return ONLY this JSON. Use null for any field below 75% confidence:
   return await callClaude(system, prompt, 800);
 }
 // ── FULL DASHBOARD ANALYSIS ───────────────────────────────────────────────────
+// Two-phase approach:
+//   Phase 1 (Haiku)  — fast data pull: landscape, health indicators, gap identification
+//   Phase 2 (Sonnet) — strategy layer: initiatives, RHTP alignment, metrics, opportunity score
+//
+// If Phase 1 finds INSUFFICIENT DATA gaps, Phase 2 uses those signals for deeper research.
+
+function buildDocContent(uploadedDocs) {
+  const blocks = [];
+  if (!uploadedDocs?.length) return blocks;
+  for (const doc of uploadedDocs) {
+    if (doc.type === "pdf" && doc.base64) {
+      blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: doc.base64 } });
+    } else if (doc.content) {
+      blocks.push({ type: "text", text: "--- DOCUMENT: " + doc.name + " ---\n" + doc.content + "\n---" });
+    }
+  }
+  return blocks;
+}
+
+async function callAnalyze(system, userContent, max_tokens, model) {
+  const response = await fetch("/api/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system,
+      messages: [{ role: "user", content: userContent }],
+      max_tokens,
+      model
+    })
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || "Server error " + response.status);
+  }
+  const data = await response.json();
+  const text = data.content?.find(b => b.type === "text")?.text || data.content?.[0]?.text || "";
+  const clean = text.replace(/```json[\r\n]?|[\r\n]?```/g, "").trim();
+  try {
+    return JSON.parse(clean);
+  } catch {
+    throw new Error("Failed to parse AI response. Please try again.");
+  }
+}
 
 export async function analyzeOrg(orgData, uploadedDocs) {
   const counties = orgData.counties || "unknown counties";
   const state = orgData.state || "unknown state";
-
-  const system = `You are a Senior Healthcare Policy Analyst generating a Rural Health Transformation Opportunity analysis.
-
-CRITICAL RULES:
-1. This analysis MUST be specific to the exact counties provided — not generic rural health data.
-2. Every health indicator must reference the SPECIFIC county or counties by name.
-3. Every gap, initiative, and metric must be grounded in the realities of those specific counties.
-4. NEVER fabricate statistics. If real county data exists in public datasets, cite it. If not, label clearly: INSUFFICIENT DATA — then provide your best inference labeled INFERRED.
-5. Federal funding alignment must map to programs THIS specific org type in THESE counties would actually qualify for.
-6. The $50B Rural Health Transformation Program (RHTP), established under P.L. 119-21 ("Working Families Tax Cuts"), is the DOMINANT funding context as of 2026. CMS announced on December 29, 2025 that all 50 states received RHTP awards — $10B/year from 2026-2030. If the state has a known RHTP allocation, identify the state RHTP subrecipient pathway as the PRIMARY funding strategy. This is more urgent and higher-value than individual federal grants.
-7. Distinguish clearly between: (a) STATE RHTP subrecipient pathway — new 2026-2030, state-administered, FQHCs are named eligible subrecipients; and (b) direct federal grants (HRSA, SAMHSA, CDC — ongoing, smaller scale). Do NOT conflate these.
-8. For FQHC and Rural Hospital org types: flag gaps where Medicaid revenue dependency creates sustainability risk. P.L. 119-21 reduces federal Medicaid spending by $911B over 10 years (cuts backloaded after 2030) — this is an existential planning issue that must be surfaced.
-9. Tone: authoritative healthcare policy brief written for executives at this specific organization.
-
-RHTP STATE CONTEXT: All 50 states received RHTP awards announced Dec 29, 2025. Use your knowledge of each specific state's award amount, priority areas, lead agency (typically state health dept or Medicaid office), and FQHC subrecipient pathway (typically via state primary care association). Apply this precisely to the state in this analysis.
-
-County-level public datasets to draw from (use the most recent year available):
-- County Health Rankings & Roadmaps (countyhealthrankings.org) — county-level health outcomes
-- HRSA Health Professional Shortage Area (HPSA) designations — by county
-- US Census ACS — county-level demographics, poverty, uninsured rates
-- CDC BRFSS — state/county behavioral risk factors
-- AHRQ Prevention Quality Indicators — county-level preventable hospitalizations
-- CMS Rural Health — Medicare/Medicaid utilization by county
-- FCC Broadband Data — county-level broadband access
-- NACHC UDS Data — FQHC-specific patient and service data
-- USDA Rural-Urban Continuum Codes — rural classification by county
-- CMS Rural Health Transformation Program (RHTP) — $50B over 2026-2030 (P.L. 119-21), state allocations
-
-Respond ONLY with valid JSON. No markdown, no preamble, no backticks.`;
-
-  const prompt = `Generate a county-specific Rural Health Transformation Opportunity Assessment.
-
-ORGANIZATION:
-Name: ${orgData.name}
+  const orgContext = `Name: ${orgData.name}
 Type: ${orgData.type}
 State: ${state}
 Counties Served: ${counties}
@@ -118,82 +128,101 @@ Population Served: ${orgData.population}
 Number of Facilities: ${orgData.facilities || "unknown"}
 Clinical Service Areas: ${orgData.serviceAreas || "unknown"}
 Known Challenges: ${orgData.challenges || "not specified"}
-Strategic Priorities: ${orgData.priorities || "not specified"}
+Strategic Priorities: ${orgData.priorities || "not specified"}`;
 
-${uploadedDocs?.length > 0 ? "UPLOADED DOCUMENTS (" + uploadedDocs.length + " files — PDFs attached above, text docs summarized inline):\n" + uploadedDocs.map(d => "- " + d.name + " [" + d.type + (d.type === "pdf" ? ", attached natively" : d.content ? ", " + d.content.substring(0, 80) + "..." : ", no content") + "]").join("\n") : ""}
+  const docBlocks = buildDocContent(uploadedDocs);
+  const docNote = uploadedDocs?.length > 0
+    ? "UPLOADED DOCUMENTS (" + uploadedDocs.length + " files — PDFs attached above, text docs summarized inline):\n" +
+      uploadedDocs.map(d => "- " + d.name + " [" + d.type + (d.type === "pdf" ? ", attached natively" : d.content ? ", " + d.content.substring(0, 80) + "..." : ", no content") + "]").join("\n")
+    : "";
 
-COUNTY-SPECIFIC REQUIREMENTS:
-- Every health indicator must name the specific county (e.g. "Washington County, RI" not just "rural areas")
-- Gaps must reflect actual documented conditions in ${counties}, ${state}
-- Initiatives must be tailored to what is feasible and fundable for a ${orgData.type || "rural health organization"} in ${counties}
-- Federal programs must be ones THIS org type actually qualifies for
+  // ── PHASE 1: Haiku — data gathering (landscape + gap identification) ──────────
+  const phase1System = `You are a rural health data analyst. Pull county-specific public health data for the organization below.
+RULES:
+1. Be specific to the exact counties — never generic.
+2. Every indicator must name the specific county.
+3. NEVER fabricate. If data exists in public datasets, cite it. If not: label INSUFFICIENT DATA, then provide best inference labeled INFERRED.
+4. Draw from: County Health Rankings, HRSA HPSA, US Census ACS, CDC BRFSS, AHRQ PQI, CMS Rural Health, FCC Broadband, NACHC UDS, USDA RUCC.
+Respond ONLY with valid JSON. No markdown, no preamble.`;
 
-Return this exact JSON structure:
+  const phase1Prompt = `${orgContext}
+${docNote}
+
+Return ONLY this JSON:
 {
   "landscape": {
     "summary": "3-sentence county-specific overview naming ${counties} explicitly, with data citations",
     "keyFindings": [
-      "County-specific finding naming ${counties} — Source: dataset name + year",
-      "County-specific finding — Source: dataset name + year",
-      "County-specific finding — Source: dataset name + year",
-      "County-specific finding — Source: dataset name + year"
+      "County-specific finding — Source: dataset + year",
+      "County-specific finding — Source: dataset + year",
+      "County-specific finding — Source: dataset + year",
+      "County-specific finding — Source: dataset + year"
     ],
     "healthIndicators": [
-      {
-        "metric": "specific metric name",
-        "value": 0,
-        "state_avg": 0,
-        "national_avg": 0,
-        "unit": "unit string",
-        "source": "Dataset Name Year",
-        "direction": "worse",
-        "county": "${counties}"
-      }
+      {"metric": "metric name", "value": 0, "state_avg": 0, "national_avg": 0, "unit": "unit", "source": "Dataset Year", "direction": "worse", "county": "${counties}"}
     ]
   },
   "gaps": [
+    {"domain": "gap domain", "severity": 0, "currentState": "conditions in ${counties}", "evidence": "county-level source", "source": "dataset", "dataStatus": "VERIFIED or INFERRED or INSUFFICIENT DATA"}
+  ]
+}`;
+
+  const phase1Content = [...docBlocks, { type: "text", text: phase1Prompt }];
+  const phase1 = await callAnalyze(phase1System, phase1Content, 1800, "haiku");
+
+  // ── PHASE 2: Sonnet — strategy layer (initiatives, RHTP, metrics, score) ──────
+  const insufficientGaps = (phase1.gaps || []).filter(g => g.dataStatus === "INSUFFICIENT DATA").map(g => g.domain);
+
+  const phase2System = `You are a Senior Healthcare Policy Analyst. You have county-level health data for an organization (provided below). Your job is to generate the strategic analysis layer: initiatives, funding strategy, impact metrics, and opportunity score.
+
+CRITICAL RULES:
+1. All analysis must be specific to the exact counties provided.
+2. NEVER fabricate. Where Phase 1 data is INSUFFICIENT, apply your best INFERRED analysis and label it.
+3. Federal funding: The $50B Rural Health Transformation Program (RHTP), P.L. 119-21, is the DOMINANT 2026 funding context. CMS awarded all 50 states on Dec 29, 2025 ($10B/year 2026-2030). Identify the state RHTP subrecipient pathway as the PRIMARY strategy where applicable. Distinguish from direct federal grants (HRSA/SAMHSA/CDC — ongoing, smaller scale).
+4. RHTP STATE CONTEXT: Use your knowledge of each state's award amount, priority areas, lead agency, and FQHC subrecipient pathway (typically via state primary care association).
+5. For FQHC and Rural Hospital org types: flag Medicaid revenue sustainability risk — P.L. 119-21 cuts federal Medicaid by $911B over 10 years (backloaded after 2030).
+6. Tone: authoritative policy brief for executives.
+Respond ONLY with valid JSON. No markdown, no preamble.`;
+
+  const phase2Prompt = `ORGANIZATION:
+${orgContext}
+
+PHASE 1 DATA (landscape + gaps already identified):
+${JSON.stringify(phase1, null, 2)}
+
+${insufficientGaps.length > 0 ? `GAPS WITH INSUFFICIENT DATA — apply deeper inference for: ${insufficientGaps.join(", ")}` : ""}
+
+Return ONLY this JSON (do NOT repeat landscape or the basic gap fields — only add the new fields below):
+{
+  "gapEnhancements": [
     {
-      "domain": "gap domain name",
-      "severity": 0,
-      "currentState": "specific current conditions in ${counties} with data",
-      "evidence": "specific evidence citing county-level source",
+      "domain": "must match a domain from Phase 1 gaps",
       "impact": "specific community impact in ${counties}",
-      "federalMandateLink": "which federal priority or mandate this gap connects to",
-      "source": "dataset name",
-      "dataStatus": "VERIFIED or INFERRED or INSUFFICIENT DATA",
+      "federalMandateLink": "which federal priority this gap connects to",
       "medicaidRiskFlag": false,
-      "medicaidContext": "if medicaidRiskFlag is true: describe the specific Medicaid revenue risk from P.L. 119-21's $911B reduction over 10 years and how it affects this org's financial sustainability; otherwise null"
+      "medicaidContext": "Medicaid risk description if flag is true, else null"
     }
   ],
   "initiatives": [
     {
       "id": 1,
       "name": "initiative name",
-      "category": "category",
-      "countyContext": "why this initiative specifically fits ${counties}",
-      "problem": "specific problem in ${counties} this addresses",
-      "approach": "concrete approach for this org type and location",
+      "category": "Behavioral Health Access | Workforce Development | Telehealth Expansion | Chronic Disease Prevention | Health IT Modernization | Innovative Care Models",
+      "countyContext": "why this fits ${counties}",
+      "problem": "specific problem in ${counties}",
+      "approach": "concrete approach for this org type",
       "outcome": "measurable expected outcome",
-      "federal_alignment": ["specific federal program 1", "specific federal program 2"],
-      "federalMandateContext": "how this aligns to federal rural health mandates",
-      "fundingStrategy": "STATE_RHTP_PRIMARY or FEDERAL_GRANT or BOTH — STATE_RHTP_PRIMARY if the state RHTP allocation is the best pathway for this initiative",
-      "stateRHTPAlignment": "how this initiative maps to the state's RHTP priority areas and the subrecipient pathway (e.g. state → FQHC via state primary care association), or null if not applicable",
+      "federal_alignment": ["federal program 1", "federal program 2"],
+      "federalMandateContext": "federal mandate alignment",
+      "fundingStrategy": "STATE_RHTP_PRIMARY or FEDERAL_GRANT or BOTH",
+      "stateRHTPAlignment": "how this maps to state RHTP priority areas and subrecipient pathway, or null",
       "priority": "HIGH or MEDIUM or LOW",
       "timeline": "timeline string",
       "estimatedFundingRange": "e.g. $500K - $2M"
     }
   ],
   "metrics": [
-    {
-      "name": "metric name",
-      "baseline": 0,
-      "target": 0,
-      "unit": "unit",
-      "method": "measurement method",
-      "source": "data source",
-      "domain": "domain category",
-      "timeframe": "e.g. 24 months"
-    }
+    {"name": "metric name", "baseline": 0, "target": 0, "unit": "unit", "method": "measurement method", "source": "data source", "domain": "domain category", "timeframe": "e.g. 24 months"}
   ],
   "opportunityScore": {
     "total": 0,
@@ -203,61 +232,35 @@ Return this exact JSON structure:
     ],
     "stateRHTPReadiness": {
       "score": 0,
-      "allocation": "state RHTP dollar allocation and year if known (e.g. '$212.9M — 2026'), or null",
-      "priorityAreaAlignment": ["state RHTP priority area 1 this org maps to", "priority area 2"],
-      "subrecipientPathway": "how this org accesses RHTP funds (e.g. via state primary care association as subrecipient), or null",
-      "urgentAction": "single most important action this org should take RIGHT NOW to position for RHTP subrecipient status"
+      "allocation": "state RHTP dollar allocation and year if known, or null",
+      "priorityAreaAlignment": ["state RHTP priority area this org maps to"],
+      "subrecipientPathway": "how this org accesses RHTP funds, or null",
+      "urgentAction": "single most important action to take NOW for RHTP subrecipient positioning"
     },
-    "summary": "2-sentence summary referencing ${counties} specifically, including the state RHTP opportunity"
+    "summary": "2-sentence summary referencing ${counties} and the state RHTP opportunity"
   }
 }`;
 
-  // Build message — PDFs sent as native Claude document blocks for full text reading
-  const userContent = [];
+  const phase2Content = [...docBlocks, { type: "text", text: phase2Prompt }];
+  const phase2 = await callAnalyze(phase2System, phase2Content, 2800, "sonnet");
 
-  if (uploadedDocs?.length > 0) {
-    for (const doc of uploadedDocs) {
-      if (doc.type === "pdf" && doc.base64) {
-        // Native PDF — Claude reads it directly
-        userContent.push({
-          type: "document",
-          source: { type: "base64", media_type: "application/pdf", data: doc.base64 }
-        });
-      } else if (doc.content) {
-        // Text-based doc — append inline to prompt
-        userContent.push({
-          type: "text",
-          text: "--- DOCUMENT: " + doc.name + " ---\n" + doc.content + "\n---"
-        });
-      }
-    }
-  }
+  // ── MERGE: combine Phase 1 data with Phase 2 strategy ─────────────────────────
+  const gapMap = {};
+  (phase2.gapEnhancements || []).forEach(e => { gapMap[e.domain] = e; });
 
-  userContent.push({ type: "text", text: prompt });
+  const mergedGaps = (phase1.gaps || []).map(gap => ({
+    ...gap,
+    ...(gapMap[gap.domain] || {}),
+    domain: gap.domain // ensure domain isn't overwritten
+  }));
 
-  const response = await fetch("/api/analyze", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      system,
-      messages: [{ role: "user", content: userContent }],
-      max_tokens: 4000
-    })
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.error || "Server error " + response.status);
-  }
-
-  const data = await response.json();
-  const text = data.content?.find(b => b.type === "text")?.text || data.content?.[0]?.text || "";
-  const clean = text.replace(/```json[\r\n]?|[\r\n]?```/g, "").trim();
-  try {
-    return JSON.parse(clean);
-  } catch {
-    throw new Error("Failed to parse AI response. Please try again.");
-  }
+  return {
+    landscape: phase1.landscape,
+    gaps: mergedGaps,
+    initiatives: phase2.initiatives || [],
+    metrics: phase2.metrics || [],
+    opportunityScore: phase2.opportunityScore || {}
+  };
 }
 // ── DOCUMENT EXTRACTION ──────────────────────────────────────────────────────
 // Handles PDF (sent as base64 to Claude natively), txt/md (raw text),
