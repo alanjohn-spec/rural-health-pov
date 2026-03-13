@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import FlowtogenBrand from "./FlowtogenBrand";
 import { RadarChart, PolarGrid, PolarAngleAxis, Radar, ResponsiveContainer } from "recharts";
-import { ArrowLeft, ChevronRight, TrendingDown, TrendingUp, ExternalLink } from "lucide-react";
+import { ArrowLeft, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 
 // ── HEADER ────────────────────────────────────────────────────────────────────
 function Header({ org, score, onReset, onViewDetail }) {
@@ -159,49 +159,29 @@ function GapsSection({ gaps }) {
   );
 }
 
-// ── INITIATIVES ───────────────────────────────────────────────────────────────
-const CAT_COLORS = {
-  "Behavioral Health Access": "#f43f5e",
-  "Workforce Development": "#fbbf24",
-  "Telehealth Expansion": "#2dd4bf",
-  "Chronic Disease Prevention": "#34d399",
-  "Health IT Modernization": "#a78bfa",
-  "Innovative Care Models": "#fb923c",
-};
+// ── OPPORTUNITY HEATMAP ───────────────────────────────────────────────────────
+const SEVERITY_COLORS = { Critical: "#f43f5e", High: "#fb923c", Moderate: "#fbbf24", Low: "#34d399" };
+const FUNDING_COLORS = { Strong: "#2dd4bf", Moderate: "#a78bfa", Limited: "#475569" };
 
-function InitiativesSection({ initiatives }) {
-  const top3 = [...(initiatives || [])].filter(i => i.priority === "HIGH").slice(0, 3);
-  const show = top3.length >= 2 ? top3 : (initiatives || []).slice(0, 3);
-
+function HeatmapSection({ heatmap }) {
   return (
     <div className="card fade-in" style={{ padding: "20px", animationDelay: "0.2s" }}>
       <div style={{ marginBottom: "16px" }}>
-        <div className="section-label" style={{ marginBottom: "4px" }}>RECOMMENDED INITIATIVES</div>
-        <p style={{ color: "#475569", fontSize: "12px", margin: 0 }}>High-priority transformation opportunities aligned with federal programs</p>
+        <div className="section-label" style={{ marginBottom: "4px" }}>OPPORTUNITY HEATMAP</div>
+        <p style={{ color: "#475569", fontSize: "12px", margin: 0 }}>Gap severity vs. federal funding alignment by domain</p>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-        {show.map((init, i) => {
-          const color = CAT_COLORS[init.category] || "#2dd4bf";
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        {(heatmap || []).map((row, i) => {
+          const sc = SEVERITY_COLORS[row.gapSeverity] || "#475569";
+          const fc = FUNDING_COLORS[row.fundingAlignment] || "#475569";
           return (
-            <div key={i} style={{ padding: "14px", borderRadius: "6px", background: "rgba(5,8,16,0.6)", border: "1px solid rgba(45,212,191,0.08)", display: "flex", gap: "14px", alignItems: "flex-start" }}>
-              <div style={{ width: "30px", height: "30px", borderRadius: "5px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: "12px", fontWeight: "700", fontFamily: "JetBrains Mono", background: `${color}15`, color, border: `1px solid ${color}30` }}>
-                {String(i + 1).padStart(2, "0")}
+            <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: "10px", alignItems: "center", padding: "10px 12px", borderRadius: "6px", background: "rgba(5,8,16,0.6)", border: `1px solid ${sc}18` }}>
+              <div>
+                <div style={{ color: "white", fontSize: "12px", fontWeight: "500", marginBottom: "2px" }}>{row.domain}</div>
+                <div style={{ fontSize: "10px", color: "#475569" }}>{row.primaryProgram}</div>
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px", flexWrap: "wrap" }}>
-                  <span style={{ color: "white", fontSize: "13px", fontWeight: "600" }}>{init.name}</span>
-                  <span style={{ padding: "2px 7px", borderRadius: "3px", fontSize: "10px", background: `${color}12`, color, border: `1px solid ${color}25` }}>{init.category}</span>
-                  {init.priority === "HIGH" && <span style={{ padding: "2px 6px", borderRadius: "3px", fontSize: "9px", background: "rgba(244,63,94,0.12)", color: "#f43f5e" }}>HIGH PRIORITY</span>}
-                </div>
-                <p style={{ fontSize: "12px", color: "#94a3b8", margin: "0 0 8px", lineHeight: "1.4" }}>{init.outcome}</p>
-                {init.federal_alignment?.length > 0 && (
-                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                    {init.federal_alignment.slice(0, 3).map((p, j) => (
-                      <span key={j} style={{ padding: "2px 7px", borderRadius: "3px", fontSize: "10px", background: "rgba(45,212,191,0.05)", border: "1px solid rgba(45,212,191,0.15)", color: "#5eead4" }}>{p}</span>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <span style={{ padding: "2px 8px", borderRadius: "3px", fontSize: "10px", background: `${sc}15`, color: sc, border: `1px solid ${sc}30`, whiteSpace: "nowrap" }}>{row.gapSeverity}</span>
+              <span style={{ padding: "2px 8px", borderRadius: "3px", fontSize: "10px", background: `${fc}15`, color: fc, border: `1px solid ${fc}30`, whiteSpace: "nowrap" }}>{row.fundingAlignment}</span>
             </div>
           );
         })}
@@ -211,10 +191,8 @@ function InitiativesSection({ initiatives }) {
 }
 
 // ── FEDERAL FUNDING TEASER ────────────────────────────────────────────────────
-function FederalTeaser({ initiatives, gaps }) {
-  // Collect all unique federal programs from initiatives
-  const programs = [...new Set((initiatives || []).flatMap(i => i.federal_alignment || []))].slice(0, 8);
-  const totalOpportunity = (initiatives || []).length * 2; // rough programs count
+function FederalTeaser({ heatmap }) {
+  const programs = [...new Set((heatmap || []).map(r => r.primaryProgram).filter(Boolean))].slice(0, 8);
 
   return (
     <div className="card fade-in" style={{ padding: "20px", animationDelay: "0.3s", borderColor: "rgba(251,191,36,0.2)", background: "linear-gradient(135deg, rgba(10,15,30,0.95), rgba(16,20,36,0.95))" }}>
@@ -332,7 +310,7 @@ function DataSourcesFooter({ data }) {
 export default function SummaryReport({ org, data, onReset, onViewDetail }) {
   const score = data.opportunityScore || {};
   const gaps = data.gaps || [];
-  const initiatives = data.initiatives || [];
+  const heatmap = data.opportunityHeatmap || [];
 
   return (
     <div className="grid-bg" style={{ minHeight: "100vh" }}>
@@ -398,8 +376,8 @@ export default function SummaryReport({ org, data, onReset, onViewDetail }) {
             <GapsSection gaps={gaps} />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <InitiativesSection initiatives={initiatives} />
-            <FederalTeaser initiatives={initiatives} gaps={gaps} />
+            <HeatmapSection heatmap={heatmap} />
+            <FederalTeaser heatmap={heatmap} />
 
             {/* CTA — right column bottom */}
             <div style={{ padding: "24px", borderRadius: "8px", background: "rgba(45,212,191,0.04)", border: "1px solid rgba(45,212,191,0.15)", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "12px" }}>

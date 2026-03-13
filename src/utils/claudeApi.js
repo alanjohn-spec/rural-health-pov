@@ -173,34 +173,9 @@ Return ONLY this JSON:
   progress(40, "Mapping RHTP funding pathways...");
   const phase2Content = [...docBlocks, { type: "text", text: phase2Prompt }];
   const phase2 = await callAnalyze(phase2System, phase2Content, 1800, "sonnet");
-  progress(65, "Opportunity score complete — generating initiatives...");
+  progress(90, "Finalizing summary...");
 
-  // ── PHASE 3: Haiku — structured data (initiatives, timeline, metrics, tech) ───
-  const phase3System = `You are a US Rural Health Implementation Planner generating structured, county-specific action plans for healthcare executives.
-Rules:
-1. Name exact counties — never generic terms. Tie every initiative to a specific gap domain.
-2. Initiative categories: Behavioral Health Access, Workforce Development, Telehealth Expansion, Chronic Disease Prevention, Health IT Modernization, Innovative Care Models.
-3. Implementation timeline: 3 phases — 0–6 months (planning/applications), 6–18 months (implementation), 18–36 months (scale/sustainability).
-4. For funding, use ranges (never exact figures). Reference RHTP, HRSA, SAMHSA, CDC, CMS programs by name.
-5. Metrics must include realistic baselines and targets with data sources.
-Respond ONLY with valid JSON. No markdown, no preamble.`;
-
-  const phase3Prompt = `ORGANIZATION: ${orgContext}
-
-STRATEGIC CONTEXT:
-- Opportunity Score: ${phase2.opportunityScore?.total || "N/A"} (${phase2.opportunityScore?.interpretation || ""})
-- RHTP Readiness: ${phase2.opportunityScore?.stateRHTPReadiness?.urgentAction || ""}
-- Top Opportunities: ${(phase2.executiveSnapshot?.topOpportunities || []).join("; ")}
-- Gap Domains: ${(phase1.gaps || []).map(g => g.domain + " (severity " + g.severity + ")").join(", ")}
-
-Return ONLY this JSON (4-5 initiatives, 3-4 metrics per domain, 3 timeline phases):
-{"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"problem":string,"approach":string,"outcome":string,"federal_alignment":[string],"federalMandateContext":string,"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"implementationTimeline":{"phase1":{"label":"0–6 months","focus":string,"actions":[string]},"phase2":{"label":"6–18 months","focus":string,"actions":[string]},"phase3":{"label":"18–36 months","focus":string,"actions":[string]}},"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"method":string,"source":string,"domain":string,"timeframe":string}],"technologyEnablement":{"summary":string,"capabilities":[{"area":string,"description":string}]}}`;
-
-  progress(70, "Building implementation roadmap...");
-  const phase3 = await callAnalyze(phase3System, [{ type: "text", text: phase3Prompt }], 2500, "haiku");
-  progress(90, "Finalizing report...");
-
-  // ── MERGE: combine all three phases ──────────────────────────────────────────
+  // ── MERGE Phase 1 + Phase 2 ───────────────────────────────────────────────────
   const gapMap = {};
   (phase2.gapEnhancements || []).forEach(e => { gapMap[e.domain] = e; });
 
@@ -215,11 +190,59 @@ Return ONLY this JSON (4-5 initiatives, 3-4 metrics per domain, 3 timeline phase
     gaps: mergedGaps,
     executiveSnapshot: phase2.executiveSnapshot || null,
     opportunityHeatmap: phase2.opportunityHeatmap || [],
+    opportunityScore: phase2.opportunityScore || {},
+    // Phase 3 fields — populated on-demand via analyzeOrgDetail
+    initiatives: [],
+    implementationTimeline: null,
+    metrics: [],
+    technologyEnablement: null
+  };
+}
+
+// ── PHASE 3 (on-demand): Haiku — initiatives, timeline, metrics, tech ─────────
+export async function analyzeOrgDetail(orgData, summaryData, onProgress) {
+  const progress = (pct, label) => onProgress?.({ pct, label });
+  const counties = orgData.counties || "unknown counties";
+  const state = orgData.state || "unknown state";
+  const orgContext = `Name: ${orgData.name}
+Type: ${orgData.type}
+State: ${state}
+Counties Served: ${counties}
+Population Served: ${orgData.population}
+Number of Facilities: ${orgData.facilities || "unknown"}
+Clinical Service Areas: ${orgData.serviceAreas || "unknown"}
+Known Challenges: ${orgData.challenges || "not specified"}
+Strategic Priorities: ${orgData.priorities || "not specified"}`;
+
+  const phase3System = `You are a US Rural Health Implementation Planner generating structured, county-specific action plans for healthcare executives.
+Rules:
+1. Name exact counties — never generic terms. Tie every initiative to a specific gap domain.
+2. Initiative categories: Behavioral Health Access, Workforce Development, Telehealth Expansion, Chronic Disease Prevention, Health IT Modernization, Innovative Care Models.
+3. Implementation timeline: 3 phases — 0–6 months (planning/applications), 6–18 months (implementation), 18–36 months (scale/sustainability).
+4. For funding, use ranges (never exact figures). Reference RHTP, HRSA, SAMHSA, CDC, CMS programs by name.
+5. Metrics: 2 per gap domain max. Include realistic baselines, targets, and data sources.
+Respond ONLY with valid JSON. No markdown, no preamble.`;
+
+  const phase3Prompt = `ORGANIZATION: ${orgContext}
+
+STRATEGIC CONTEXT:
+- Opportunity Score: ${summaryData.opportunityScore?.total || "N/A"} (${summaryData.opportunityScore?.interpretation || ""})
+- RHTP Readiness: ${summaryData.opportunityScore?.stateRHTPReadiness?.urgentAction || ""}
+- Top Opportunities: ${(summaryData.executiveSnapshot?.topOpportunities || []).join("; ")}
+- Gap Domains: ${(summaryData.gaps || []).map(g => g.domain + " (severity " + g.severity + ")").join(", ")}
+
+Return ONLY this JSON (4 initiatives max, 2 metrics per domain max):
+{"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"problem":string,"approach":string,"outcome":string,"federal_alignment":[string],"federalMandateContext":string,"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"implementationTimeline":{"phase1":{"label":"0–6 months","focus":string,"actions":[string]},"phase2":{"label":"6–18 months","focus":string,"actions":[string]},"phase3":{"label":"18–36 months","focus":string,"actions":[string]}},"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"method":string,"source":string,"domain":string,"timeframe":string}],"technologyEnablement":{"summary":string,"capabilities":[{"area":string,"description":string}]}}`;
+
+  progress(20, "Generating initiatives & roadmap...");
+  const phase3 = await callAnalyze(phase3System, [{ type: "text", text: phase3Prompt }], 2500, "haiku");
+  progress(100, "Full report ready.");
+
+  return {
     initiatives: phase3.initiatives || [],
     implementationTimeline: phase3.implementationTimeline || null,
     metrics: phase3.metrics || [],
-    technologyEnablement: phase3.technologyEnablement || null,
-    opportunityScore: phase2.opportunityScore || {}
+    technologyEnablement: phase3.technologyEnablement || null
   };
 }
 // ── DOCUMENT EXTRACTION ──────────────────────────────────────────────────────

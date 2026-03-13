@@ -2,15 +2,16 @@ import { useState } from "react";
 import InputForm from "./components/InputForm";
 import SummaryReport from "./components/SummaryReport";
 import DetailedReport from "./components/DetailedReport";
-import { analyzeOrg } from "./utils/claudeApi";
+import { analyzeOrg, analyzeOrgDetail } from "./utils/claudeApi";
 
 export default function App() {
-  const [view, setView] = useState("form"); // form | loading | summary | detail
+  const [view, setView] = useState("form"); // form | loading | summary | detailLoading | detail
   const [org, setOrg] = useState(null);
   const [analysisData, setAnalysisData] = useState(null);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState({ pct: 0, label: "Starting analysis..." });
+  const [detailProgress, setDetailProgress] = useState({ pct: 0, label: "Generating full report..." });
 
   const handleAnalyze = async ({ org: orgData, docs }) => {
     setOrg(orgData);
@@ -32,6 +33,25 @@ export default function App() {
     }
   };
 
+  const handleViewDetail = async () => {
+    // If Phase 3 already ran, go straight to detail
+    if (analysisData?.initiatives?.length > 0) {
+      setView("detail");
+      return;
+    }
+    setError(null);
+    setDetailProgress({ pct: 0, label: "Generating full report..." });
+    setView("detailLoading");
+    try {
+      const detail = await analyzeOrgDetail(org, analysisData, (p) => setDetailProgress(p));
+      setAnalysisData(prev => ({ ...prev, ...detail }));
+      setView("detail");
+    } catch (err) {
+      setError(err.message);
+      setView("summary");
+    }
+  };
+
   const handleReset = () => {
     setView("form");
     setAnalysisData(null);
@@ -39,7 +59,7 @@ export default function App() {
     setOrg(null);
   };
 
-  // ── LOADING ──
+  // ── SUMMARY LOADING ──
   if (view === "loading") {
     return (
       <div className="grid-bg" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -51,21 +71,43 @@ export default function App() {
           <div className="section-label" style={{ marginBottom: "12px" }}>ANALYSIS IN PROGRESS</div>
           <h2 className="display-heading" style={{ fontSize: "22px", color: "white", margin: "0 0 20px" }}>{org?.name}</h2>
 
-          {/* Progress bar */}
           <div style={{ background: "rgba(45,212,191,0.08)", borderRadius: "999px", height: "6px", marginBottom: "10px", overflow: "hidden" }}>
-            <div style={{
-              height: "100%", borderRadius: "999px", background: "#2dd4bf",
-              width: `${progress.pct}%`,
-              transition: "width 0.6s ease"
-            }} />
+            <div style={{ height: "100%", borderRadius: "999px", background: "#2dd4bf", width: `${progress.pct}%`, transition: "width 0.6s ease" }} />
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px" }}>
             <span style={{ fontSize: "11px", color: "#475569", fontFamily: "JetBrains Mono" }}>{progress.label}</span>
             <span style={{ fontSize: "11px", color: "#2dd4bf", fontFamily: "JetBrains Mono" }}>{progress.pct}%</span>
           </div>
-
           <p style={{ color: "#334155", fontSize: "11px", fontFamily: "JetBrains Mono" }}>
-            {progress.pct < 36 ? "↳ Phase 1 — Haiku: county health data retrieval" : progress.pct < 66 ? "↳ Phase 2 — Sonnet: RHTP strategy & opportunity score" : "↳ Phase 3 — Haiku: initiatives & implementation roadmap"}
+            {progress.pct < 36 ? "↳ Phase 1 — Haiku: county health data retrieval" : "↳ Phase 2 — Sonnet: RHTP strategy & opportunity score"}
+          </p>
+        </div>
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    );
+  }
+
+  // ── DETAIL LOADING ──
+  if (view === "detailLoading") {
+    return (
+      <div className="grid-bg" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div className="fade-in" style={{ textAlign: "center", width: "100%", maxWidth: "360px", padding: "0 24px" }}>
+          <div style={{ position: "relative", width: "56px", height: "56px", margin: "0 auto 24px" }}>
+            <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "2px solid rgba(45,212,191,0.15)" }} />
+            <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "2px solid transparent", borderTopColor: "#2dd4bf", animation: "spin 0.8s linear infinite" }} />
+          </div>
+          <div className="section-label" style={{ marginBottom: "12px" }}>BUILDING FULL REPORT</div>
+          <h2 className="display-heading" style={{ fontSize: "22px", color: "white", margin: "0 0 20px" }}>{org?.name}</h2>
+
+          <div style={{ background: "rgba(45,212,191,0.08)", borderRadius: "999px", height: "6px", marginBottom: "10px", overflow: "hidden" }}>
+            <div style={{ height: "100%", borderRadius: "999px", background: "#2dd4bf", width: `${detailProgress.pct}%`, transition: "width 0.6s ease" }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px" }}>
+            <span style={{ fontSize: "11px", color: "#475569", fontFamily: "JetBrains Mono" }}>{detailProgress.label}</span>
+            <span style={{ fontSize: "11px", color: "#2dd4bf", fontFamily: "JetBrains Mono" }}>{detailProgress.pct}%</span>
+          </div>
+          <p style={{ color: "#334155", fontSize: "11px", fontFamily: "JetBrains Mono" }}>
+            ↳ Phase 3 — Haiku: initiatives & implementation roadmap
           </p>
         </div>
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -80,7 +122,7 @@ export default function App() {
         org={org}
         data={analysisData}
         onReset={handleReset}
-        onViewDetail={() => setView("detail")}
+        onViewDetail={handleViewDetail}
       />
     );
   }
