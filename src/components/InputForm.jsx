@@ -22,6 +22,11 @@ const US_STATES = [
 
 const REQUIRED = ["name", "type", "state", "counties", "population"];
 
+const FQHC_DEFAULTS = {
+  challenges: "Workforce shortages and high staff turnover, behavioral health demand exceeding capacity, Medicaid/Medicare reimbursement sustainability (P.L. 119-21 cuts), 340B program compliance burden, health IT modernization gaps, transportation barriers for rural patients",
+  priorities: "RHTP subrecipient positioning via state primary care association, behavioral health integration, telehealth expansion, workforce recruitment and retention, value-based care transition, federal grant alignment (HRSA, SAMHSA, CDC)"
+};
+
 function ConfidenceBadge({ level }) {
   if (!level) return null;
   const isGreen = level === "green";
@@ -92,23 +97,33 @@ export default function InputForm({ onAnalyze, isLoading }) {
 
   // Select org from FQHC dropdown
   const selectFqhc = (fqhc) => {
+    const type = org.type || "FQHC";
+    const isFqhc = type === "FQHC";
     const filled = {
       ...org,
       name: fqhc.name,
       state: fqhc.state,
-      type: org.type || "FQHC",
+      type,
       facilities: String(fqhc.facilities || ""),
       counties: fqhc.counties || "",
       population: fqhc.population || "",
+      // Pre-fill challenges/priorities from FQHC defaults — no API call needed
+      challenges: isFqhc ? FQHC_DEFAULTS.challenges : org.challenges || "",
+      priorities: isFqhc ? FQHC_DEFAULTS.priorities : org.priorities || "",
     };
     setOrg(filled);
     setSelectedState(fqhc.state);
     setShowSuggestions(false);
     setAutoFilled(true);
     setShowBanner(false);
-    // Counties from HRSA = verified; population estimate = yellow
-    setConfidence({ counties: "green", population: "yellow" });
-    runAiEnrichment(fqhc.name, fqhc.state, filled.type, filled.counties, filled, { counties: "green", population: "yellow" });
+    setConfidence({
+      counties: "green",
+      population: "yellow",
+      ...(isFqhc ? { challenges: "green", priorities: "green" } : {})
+    });
+    // For FQHC: only enrich serviceAreas (org-specific). Challenges/priorities already set.
+    // For other types: enrich all three fields.
+    runAiEnrichment(fqhc.name, fqhc.state, type, filled.counties, filled, {});
   };
 
   const update = (k, v) => {
@@ -176,9 +191,10 @@ export default function InputForm({ onAnalyze, isLoading }) {
     runAiEnrichment(org.name, matched.state, org.type, matched.counties, filled, conf);
   };
 
-  // AI enrichment — fills service areas, challenges, priorities dynamically
+  // AI enrichment — fills service areas; skips challenges/priorities for FQHCs (use defaults)
   const runAiEnrichment = async (name, state, type, counties, currentFill, currentConf) => {
     setEnriching(true);
+    const isFqhc = type === "FQHC";
     try {
       const result = await enrichOrgData(name, state, type, counties);
       if (!result) return;
@@ -186,18 +202,20 @@ export default function InputForm({ onAnalyze, isLoading }) {
       const updates = {};
       const confUpdates = {};
 
-      // Only update fields that are currently empty OR lower confidence
       if (result.serviceAreas && result.confidence?.serviceAreas) {
         updates.serviceAreas = result.serviceAreas;
         confUpdates.serviceAreas = result.confidence.serviceAreas;
       }
-      if (result.challenges && result.confidence?.challenges) {
-        updates.challenges = result.challenges;
-        confUpdates.challenges = result.confidence.challenges;
-      }
-      if (result.priorities && result.confidence?.priorities) {
-        updates.priorities = result.priorities;
-        confUpdates.priorities = result.confidence.priorities;
+      // Skip challenges/priorities for FQHC — defaults already pre-filled, no verification needed
+      if (!isFqhc) {
+        if (result.challenges && result.confidence?.challenges) {
+          updates.challenges = result.challenges;
+          confUpdates.challenges = result.confidence.challenges;
+        }
+        if (result.priorities && result.confidence?.priorities) {
+          updates.priorities = result.priorities;
+          confUpdates.priorities = result.confidence.priorities;
+        }
       }
 
       if (Object.keys(updates).length > 0) {
