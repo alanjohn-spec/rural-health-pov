@@ -21,10 +21,8 @@ async function callClaude(system, userMessage, max_tokens = 4000) {
 
   const data = await response.json();
   const text = data.content?.[0]?.text || "";
-  const clean = text.replace(/```json[\r\n]?|[\r\n]?```/g, "").trim();
-
   try {
-    return JSON.parse(clean);
+    return extractJSON(text);
   } catch {
     throw new Error("Failed to parse AI response. Please try again.");
   }
@@ -92,6 +90,18 @@ function buildDocContent(uploadedDocs) {
   return blocks;
 }
 
+function extractJSON(text) {
+  // Strip markdown fences first
+  let s = text.replace(/```json[\r\n]?|[\r\n]?```/g, "").trim();
+  // Find outermost JSON object boundaries (handles preamble/postamble from model)
+  const start = s.indexOf("{");
+  const end = s.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error("No JSON object found in response");
+  }
+  return JSON.parse(s.slice(start, end + 1));
+}
+
 async function callAnalyze(system, userContent, max_tokens, model) {
   const response = await fetch("/api/analyze", {
     method: "POST",
@@ -109,9 +119,8 @@ async function callAnalyze(system, userContent, max_tokens, model) {
   }
   const data = await response.json();
   const text = data.content?.find(b => b.type === "text")?.text || data.content?.[0]?.text || "";
-  const clean = text.replace(/```json[\r\n]?|[\r\n]?```/g, "").trim();
   try {
-    return JSON.parse(clean);
+    return extractJSON(text);
   } catch {
     throw new Error("Failed to parse AI response. Please try again.");
   }
