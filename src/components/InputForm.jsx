@@ -63,15 +63,25 @@ export default function InputForm({ onAnalyze, isLoading }) {
     selectedState ? fqhcData.filter(o => o.state === selectedState) : fqhcData
   , [selectedState]);
 
-  // Autocomplete suggestions as user types org name
+  // Autocomplete suggestions — show all state orgs on state select, filter as user types
   useEffect(() => {
     const name = org.name?.trim() || "";
-    if (name.length < 2) { setSuggestions([]); setShowSuggestions(false); return; }
     const lower = name.toLowerCase();
-    const matches = fqhcPool.filter(o => o.name.toLowerCase().includes(lower)).slice(0, 8);
+    if (name.length < 2) {
+      // No typing yet — show all orgs in selected state (up to 12)
+      if (selectedState && fqhcPool.length > 0) {
+        setSuggestions(fqhcPool.slice(0, 12));
+        setShowSuggestions(true);
+      } else {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
+      return;
+    }
+    const matches = fqhcPool.filter(o => o.name.toLowerCase().includes(lower)).slice(0, 10);
     setSuggestions(matches);
     setShowSuggestions(matches.length > 0);
-  }, [org.name, fqhcPool]);
+  }, [org.name, fqhcPool, selectedState]);
 
   // Close suggestions on outside click
   useEffect(() => {
