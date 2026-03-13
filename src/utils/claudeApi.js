@@ -86,7 +86,12 @@ CRITICAL RULES:
 3. Every gap, initiative, and metric must be grounded in the realities of those specific counties.
 4. NEVER fabricate statistics. If real county data exists in public datasets, cite it. If not, label clearly: INSUFFICIENT DATA — then provide your best inference labeled INFERRED.
 5. Federal funding alignment must map to programs THIS specific org type in THESE counties would actually qualify for.
-6. Tone: authoritative healthcare policy brief written for executives at this specific organization.
+6. The $50B Rural Health Transformation Program (RHTP), established under P.L. 119-21 ("Working Families Tax Cuts"), is the DOMINANT funding context as of 2026. CMS announced on December 29, 2025 that all 50 states received RHTP awards — $10B/year from 2026-2030. If the state has a known RHTP allocation, identify the state RHTP subrecipient pathway as the PRIMARY funding strategy. This is more urgent and higher-value than individual federal grants.
+7. Distinguish clearly between: (a) STATE RHTP subrecipient pathway — new 2026-2030, state-administered, FQHCs are named eligible subrecipients; and (b) direct federal grants (HRSA, SAMHSA, CDC — ongoing, smaller scale). Do NOT conflate these.
+8. For FQHC and Rural Hospital org types: flag gaps where Medicaid revenue dependency creates sustainability risk. P.L. 119-21 reduces federal Medicaid spending by $911B over 10 years (cuts backloaded after 2030) — this is an existential planning issue that must be surfaced.
+9. Tone: authoritative healthcare policy brief written for executives at this specific organization.
+
+RHTP STATE CONTEXT: All 50 states received RHTP awards announced Dec 29, 2025. Use your knowledge of each specific state's award amount, priority areas, lead agency (typically state health dept or Medicaid office), and FQHC subrecipient pathway (typically via state primary care association). Apply this precisely to the state in this analysis.
 
 County-level public datasets to draw from (use the most recent year available):
 - County Health Rankings & Roadmaps (countyhealthrankings.org) — county-level health outcomes
@@ -98,6 +103,7 @@ County-level public datasets to draw from (use the most recent year available):
 - FCC Broadband Data — county-level broadband access
 - NACHC UDS Data — FQHC-specific patient and service data
 - USDA Rural-Urban Continuum Codes — rural classification by county
+- CMS Rural Health Transformation Program (RHTP) — $50B over 2026-2030 (P.L. 119-21), state allocations
 
 Respond ONLY with valid JSON. No markdown, no preamble, no backticks.`;
 
@@ -154,7 +160,9 @@ Return this exact JSON structure:
       "impact": "specific community impact in ${counties}",
       "federalMandateLink": "which federal priority or mandate this gap connects to",
       "source": "dataset name",
-      "dataStatus": "VERIFIED or INFERRED or INSUFFICIENT DATA"
+      "dataStatus": "VERIFIED or INFERRED or INSUFFICIENT DATA",
+      "medicaidRiskFlag": false,
+      "medicaidContext": "if medicaidRiskFlag is true: describe the specific Medicaid revenue risk from P.L. 119-21's $911B reduction over 10 years and how it affects this org's financial sustainability; otherwise null"
     }
   ],
   "initiatives": [
@@ -168,6 +176,8 @@ Return this exact JSON structure:
       "outcome": "measurable expected outcome",
       "federal_alignment": ["specific federal program 1", "specific federal program 2"],
       "federalMandateContext": "how this aligns to federal rural health mandates",
+      "fundingStrategy": "STATE_RHTP_PRIMARY or FEDERAL_GRANT or BOTH — STATE_RHTP_PRIMARY if the state RHTP allocation is the best pathway for this initiative",
+      "stateRHTPAlignment": "how this initiative maps to the state's RHTP priority areas and the subrecipient pathway (e.g. state → FQHC via state primary care association), or null if not applicable",
       "priority": "HIGH or MEDIUM or LOW",
       "timeline": "timeline string",
       "estimatedFundingRange": "e.g. $500K - $2M"
@@ -191,7 +201,14 @@ Return this exact JSON structure:
     "components": [
       {"name": "component name", "score": 0, "description": "county-specific rationale"}
     ],
-    "summary": "2-sentence summary referencing ${counties} specifically"
+    "stateRHTPReadiness": {
+      "score": 0,
+      "allocation": "state RHTP dollar allocation and year if known (e.g. '$212.9M — 2026'), or null",
+      "priorityAreaAlignment": ["state RHTP priority area 1 this org maps to", "priority area 2"],
+      "subrecipientPathway": "how this org accesses RHTP funds (e.g. via state primary care association as subrecipient), or null",
+      "urgentAction": "single most important action this org should take RIGHT NOW to position for RHTP subrecipient status"
+    },
+    "summary": "2-sentence summary referencing ${counties} specifically, including the state RHTP opportunity"
   }
 }`;
 

@@ -256,6 +256,7 @@ const STATIC_SOURCES = [
   { name: "NACHC Uniform Data System (UDS)", url: "https://bphc.hrsa.gov/data-reporting/uds-training-and-technical-assistance", type: "Federal", desc: "FQHC patient, staffing, and service delivery data" },
   { name: "USDA Rural-Urban Continuum Codes (RUCC)", url: "https://www.ers.usda.gov/data-products/rural-urban-continuum-codes", type: "Federal", desc: "Rural classification system by county" },
   { name: "HRSA Health Center Program Data", url: "https://data.hrsa.gov/tools/data-reporting/program-data", type: "Federal", desc: "Health center locations, services, and patient data" },
+  { name: "CMS Rural Health Transformation Program (RHTP)", url: "https://www.cms.gov/priorities/innovation/innovation-models/rural-health-transformation-program", type: "Federal", desc: "$50B program (P.L. 119-21), $10B/year 2026-2030 — state allocations announced Dec 29, 2025" },
 ];
 
 const TYPE_COLORS = { Federal: "#2dd4bf", Academic: "#a78bfa", State: "#fbbf24" };

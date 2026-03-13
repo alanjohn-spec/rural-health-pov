@@ -219,13 +219,13 @@ export const KNOWN_ORGS = [
     population: "55,000",
     facilities: "7",
     serviceAreas: "Primary Care, Behavioral Health, Dental, Substance Use Treatment",
-    challenges: "Appalachian poverty, opioid epidemic, workforce shortages, transportation barriers",
-    priorities: "Substance use integration, workforce retention, rural telehealth",
+    challenges: "Appalachian poverty, opioid epidemic (250-330% above national overdose mortality in Powell and Estill Counties), workforce shortages, transportation barriers",
+    priorities: "Substance use integration, workforce retention, rural telehealth, state RHTP subrecipient positioning",
     confidence: {
       type: "green", state: "green", counties: "green", population: "yellow",
       facilities: "green", serviceAreas: "green", challenges: "green", priorities: "yellow"
     },
-    sources: ["HRSA UDS 2022"]
+    sources: ["HRSA UDS 2022", "CMS RHTP State Awards Dec 2025"]
   },
   {
     name: "Mountain Comprehensive Health Corporation",
