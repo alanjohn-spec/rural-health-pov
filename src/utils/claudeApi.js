@@ -127,15 +127,19 @@ Strategic Priorities: ${orgData.priorities || "not specified"}`;
     : "";
 
   // ── PHASE 1: Haiku — data gathering (landscape + gap identification) ──────────
-  const phase1System = `You are a rural health data analyst. Return county-specific public health data.
-Rules: name exact counties, never generic. Cite public datasets (County Health Rankings, HRSA, Census, CDC, AHRQ, CMS, FCC, NACHC). If no data: INSUFFICIENT DATA + INFERRED best estimate.
+  const phase1System = `You are a US Rural Health Data Analyst producing the evidence layer for a McKinsey-style strategy brief.
+Rules:
+1. Name exact counties always — never "rural areas" or generic terms.
+2. Cite public datasets (County Health Rankings, HRSA UDS, Census ACS, CDC BRFSS, AHRQ PQI, CMS, FCC, NACHC).
+3. Label every data point: "VERIFIED DATA" (confirmed from dataset), "DERIVED ESTIMATE" (calculated from benchmarks), or "MODELED PROJECTION" (methodology-based inference).
+4. Use ranges for estimates, never false precision. Prefer "68–74 per 100k" over "71 per 100k" when exact data is unavailable.
 Respond ONLY with valid JSON. No markdown, no preamble.`;
 
   const phase1Prompt = `${orgContext}
 ${docNote}
 
 Return ONLY this JSON (4 keyFindings, 4-5 healthIndicators, 4-5 gaps):
-{"landscape":{"summary":"3-sentence overview naming ${counties} with data citations","keyFindings":["finding — Source: dataset year"],"healthIndicators":[{"metric":string,"value":number,"state_avg":number,"national_avg":number,"unit":string,"source":string,"direction":"worse|better|neutral","county":string}]},"gaps":[{"domain":string,"severity":number,"currentState":string,"evidence":string,"source":string,"dataStatus":"VERIFIED|INFERRED|INSUFFICIENT DATA"}]}`;
+{"landscape":{"summary":"3-sentence executive-level overview naming ${counties} with data citations","keyFindings":["county-specific finding — Source: dataset year | VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"],"healthIndicators":[{"metric":string,"value":number,"state_avg":number,"national_avg":number,"unit":string,"source":string,"direction":"worse|better|neutral","county":string,"dataType":"VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"}]},"gaps":[{"domain":string,"severity":number,"currentState":string,"evidence":string,"communityImpact":string,"source":string,"dataStatus":"VERIFIED DATA|DERIVED ESTIMATE|MODELED PROJECTION"}]}`;
 
   progress(5, "Retrieving county health indicators...");
   const phase1Content = [...docBlocks, { type: "text", text: phase1Prompt }];
@@ -151,12 +155,15 @@ Return ONLY this JSON (4 keyFindings, 4-5 healthIndicators, 4-5 gaps):
     gaps: (phase1.gaps || []).map(g => ({ domain: g.domain, severity: g.severity, dataStatus: g.dataStatus }))
   };
 
-  const phase2System = `You are a Senior Healthcare Policy Analyst generating the strategy layer for a rural health assessment.
+  const phase2System = `You are a US Rural Health Strategy Advisor (McKinsey-style analyst) producing the strategy layer of a transformation brief for healthcare executives and policymakers.
+Tone: data-driven, policy-aware, executive-friendly. No marketing language. Use ranges for funding estimates. Neutral and credible.
 Rules:
-1. Be specific to the exact counties provided. NEVER fabricate — label inferences as INFERRED.
-2. PRIMARY FUNDING 2026: $50B RHTP (P.L. 119-21), awarded to all 50 states Dec 29, 2025 ($10B/year 2026-2030). Identify state RHTP subrecipient pathway first. Secondary: HRSA/SAMHSA/CDC grants. For FQHCs/Rural Hospitals: flag Medicaid sustainability risk (P.L. 119-21 cuts $911B federal Medicaid over 10 years, backloaded post-2030).
-3. Use state-specific RHTP award amount, priority areas, lead agency, and FQHC pathway (typically via state primary care association).
+1. Specific to exact counties — never generic. Label inferences: "DERIVED ESTIMATE" or "MODELED PROJECTION".
+2. PRIMARY FUNDING 2026: $50B RHTP (P.L. 119-21), awarded to all 50 states Dec 29, 2025 ($10B/year 2026-2030). Surface state RHTP subrecipient pathway first. Secondary: HRSA/SAMHSA/CDC grants. For FQHCs/Rural Hospitals: flag Medicaid sustainability risk (P.L. 119-21 cuts $911B federal Medicaid over 10 years, backloaded post-2030).
+3. Use state-specific RHTP award amount, priority areas, lead agency, FQHC pathway (typically via state primary care association).
 4. Initiative categories: Behavioral Health Access, Workforce Development, Telehealth Expansion, Chronic Disease Prevention, Health IT Modernization, Innovative Care Models.
+5. Executive Snapshot must allow a healthcare executive to grasp the full picture in under 30 seconds.
+6. Implementation timeline: 3 phases — 0–6 months (planning/applications), 6–18 months (implementation), 18–36 months (scale/sustainability).
 Respond ONLY with valid JSON. No markdown, no preamble.`;
 
   const phase2Prompt = `ORGANIZATION: ${orgContext}
@@ -165,7 +172,7 @@ PHASE 1 GAPS: ${JSON.stringify(phase1Summary)}
 ${insufficientGaps.length > 0 ? `NEEDS DEEPER INFERENCE: ${insufficientGaps.join(", ")}` : ""}
 
 Return ONLY this JSON:
-{"gapEnhancements":[{"domain":"(match Phase 1 domain)","impact":string,"federalMandateLink":string,"medicaidRiskFlag":boolean,"medicaidContext":string|null}],"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"problem":string,"approach":string,"outcome":string,"federal_alignment":[string],"federalMandateContext":string,"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"method":string,"source":string,"domain":string,"timeframe":string}],"opportunityScore":{"total":number,"interpretation":"HIGH OPPORTUNITY|MODERATE OPPORTUNITY|EMERGING OPPORTUNITY","components":[{"name":string,"score":number,"description":string}],"stateRHTPReadiness":{"score":number,"allocation":string|null,"priorityAreaAlignment":[string],"subrecipientPathway":string|null,"urgentAction":string},"summary":string}}`;
+{"executiveSnapshot":{"topOpportunities":[string],"estimatedFundingRange":string,"urgentAction":string,"thirtySecondSummary":string},"opportunityHeatmap":[{"domain":string,"gapSeverity":"Low|Moderate|High|Critical","fundingAlignment":"Strong|Moderate|Limited","primaryProgram":string}],"gapEnhancements":[{"domain":"(match Phase 1 domain)","communityImpact":string,"federalMandateLink":string,"medicaidRiskFlag":boolean,"medicaidContext":string|null}],"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"problem":string,"approach":string,"outcome":string,"federal_alignment":[string],"federalMandateContext":string,"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"implementationTimeline":{"phase1":{"label":"0–6 months","focus":string,"actions":[string]},"phase2":{"label":"6–18 months","focus":string,"actions":[string]},"phase3":{"label":"18–36 months","focus":string,"actions":[string]}},"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"method":string,"source":string,"domain":string,"timeframe":string}],"technologyEnablement":{"summary":string,"capabilities":[{"area":string,"description":string}]},"opportunityScore":{"total":number,"interpretation":"HIGH OPPORTUNITY|MODERATE OPPORTUNITY|EMERGING OPPORTUNITY","components":[{"name":string,"score":number,"description":string}],"stateRHTPReadiness":{"score":number,"allocation":string|null,"priorityAreaAlignment":[string],"subrecipientPathway":string|null,"urgentAction":string},"summary":string}}`;
 
   progress(50, "Mapping RHTP funding pathways...");
   const phase2Content = [...docBlocks, { type: "text", text: phase2Prompt }];
@@ -185,8 +192,12 @@ Return ONLY this JSON:
   return {
     landscape: phase1.landscape,
     gaps: mergedGaps,
+    executiveSnapshot: phase2.executiveSnapshot || null,
+    opportunityHeatmap: phase2.opportunityHeatmap || [],
     initiatives: phase2.initiatives || [],
+    implementationTimeline: phase2.implementationTimeline || null,
     metrics: phase2.metrics || [],
+    technologyEnablement: phase2.technologyEnablement || null,
     opportunityScore: phase2.opportunityScore || {}
   };
 }
