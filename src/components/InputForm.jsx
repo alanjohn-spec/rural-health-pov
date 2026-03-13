@@ -1,9 +1,24 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Upload, FileText, X, ChevronRight, Zap, Info, CheckCircle, Sparkles, Loader } from "lucide-react";
 import FlowtogenBrand from "./FlowtogenBrand";
 import { extractDocumentText, enrichOrgData } from "../utils/claudeApi";
 import OrgTypePanel from "./OrgTypePanel";
 import { findOrgMatch } from "../data/knownOrgs";
+import fqhcData from "../data/fqhcData.json";
+
+const US_STATES = [
+  ["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"],["CA","California"],
+  ["CO","Colorado"],["CT","Connecticut"],["DC","Washington DC"],["DE","Delaware"],["FL","Florida"],
+  ["GA","Georgia"],["HI","Hawaii"],["ID","Idaho"],["IL","Illinois"],["IN","Indiana"],
+  ["IA","Iowa"],["KS","Kansas"],["KY","Kentucky"],["LA","Louisiana"],["ME","Maine"],
+  ["MD","Maryland"],["MA","Massachusetts"],["MI","Michigan"],["MN","Minnesota"],["MS","Mississippi"],
+  ["MO","Missouri"],["MT","Montana"],["NE","Nebraska"],["NV","Nevada"],["NH","New Hampshire"],
+  ["NJ","New Jersey"],["NM","New Mexico"],["NY","New York"],["NC","North Carolina"],["ND","North Dakota"],
+  ["OH","Ohio"],["OK","Oklahoma"],["OR","Oregon"],["PA","Pennsylvania"],["RI","Rhode Island"],
+  ["SC","South Carolina"],["SD","South Dakota"],["TN","Tennessee"],["TX","Texas"],["UT","Utah"],
+  ["VT","Vermont"],["VA","Virginia"],["WA","Washington"],["WV","West Virginia"],["WI","Wisconsin"],["WY","Wyoming"],
+  ["AS","American Samoa"],["GU","Guam"],["PR","Puerto Rico"],["VI","US Virgin Islands"]
+];
 
 const REQUIRED = ["name", "type", "state", "counties", "population"];
 
@@ -36,8 +51,51 @@ export default function InputForm({ onAnalyze, isLoading }) {
   const [showBanner, setShowBanner] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [enrichSources, setEnrichSources] = useState([]);
+  const [selectedState, setSelectedState] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const nameDebounce = useRef(null);
   const prevName = useRef("");
+  const suggestionsRef = useRef(null);
+
+  // Filter FQHC list by selected state
+  const fqhcPool = useMemo(() =>
+    selectedState ? fqhcData.filter(o => o.state === selectedState) : fqhcData
+  , [selectedState]);
+
+  // Autocomplete suggestions as user types org name
+  useEffect(() => {
+    const name = org.name?.trim() || "";
+    if (name.length < 2) { setSuggestions([]); setShowSuggestions(false); return; }
+    const lower = name.toLowerCase();
+    const matches = fqhcPool.filter(o => o.name.toLowerCase().includes(lower)).slice(0, 8);
+    setSuggestions(matches);
+    setShowSuggestions(matches.length > 0);
+  }, [org.name, fqhcPool]);
+
+  // Close suggestions on outside click
+  useEffect(() => {
+    const handler = (e) => { if (suggestionsRef.current && !suggestionsRef.current.contains(e.target)) setShowSuggestions(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  // Select org from FQHC dropdown
+  const selectFqhc = (fqhc) => {
+    const filled = {
+      ...org,
+      name: fqhc.name,
+      state: fqhc.state,
+      type: org.type || "FQHC",
+      facilities: String(fqhc.facilities || ""),
+    };
+    setOrg(filled);
+    setSelectedState(fqhc.state);
+    setShowSuggestions(false);
+    setAutoFilled(true);
+    setShowBanner(false);
+    runAiEnrichment(fqhc.name, fqhc.state, filled.type, filled.counties || "", filled, {});
+  };
 
   const update = (k, v) => {
     setOrg(prev => ({ ...prev, [k]: v }));
@@ -332,16 +390,53 @@ export default function InputForm({ onAnalyze, isLoading }) {
           <div className="section-label" style={{ marginBottom: "18px" }}>01 — ORGANIZATION CONTEXT</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
 
+            {/* State filter — narrows the org name suggestions */}
             <div style={{ gridColumn: "span 2" }}>
+              <div style={{ marginBottom: "6px" }}><span className="section-label">Filter by State</span><span style={{ color: "#475569", fontSize: "10px", marginLeft: "8px" }}>optional — narrows org search</span></div>
+              <select
+                value={selectedState}
+                onChange={e => { setSelectedState(e.target.value); if (e.target.value) update("state", e.target.value); }}
+                style={fieldStyle("_state_filter")}
+              >
+                <option value="">All states — or select to filter</option>
+                {US_STATES.map(([abbr, name]) => <option key={abbr} value={abbr}>{name} ({abbr})</option>)}
+              </select>
+            </div>
+
+            <div style={{ gridColumn: "span 2", position: "relative" }} ref={suggestionsRef}>
               <Label k="name" required>Organization Name</Label>
               <input
                 value={org.name || ""}
                 onChange={e => update("name", e.target.value)}
-                placeholder="Start typing to search known organizations..."
+                onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
+                placeholder={selectedState ? `Type to search ${fqhcPool.length} orgs in ${selectedState}...` : "Start typing to search 1,639 FQHCs nationwide..."}
                 style={fieldStyle("name")}
                 autoComplete="off"
               />
               <FieldError k="name" msg="Organization name is required" />
+              {showSuggestions && suggestions.length > 0 && (
+                <div style={{
+                  position: "absolute", top: "100%", left: 0, right: 0, zIndex: 50,
+                  background: "#0d1424", border: "1px solid rgba(45,212,191,0.25)",
+                  borderRadius: "6px", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,0.5)", marginTop: "2px"
+                }}>
+                  {suggestions.map((s, i) => (
+                    <div key={i} onMouseDown={() => selectFqhc(s)} style={{
+                      padding: "9px 12px", cursor: "pointer", borderBottom: i < suggestions.length - 1 ? "1px solid rgba(45,212,191,0.06)" : "none",
+                      display: "flex", justifyContent: "space-between", alignItems: "center",
+                      transition: "background 0.1s"
+                    }}
+                    onMouseEnter={e => e.currentTarget.style.background = "rgba(45,212,191,0.07)"}
+                    onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                      <div>
+                        <div style={{ color: "white", fontSize: "12px", fontWeight: "500" }}>{s.name}</div>
+                        <div style={{ color: "#475569", fontSize: "10px", marginTop: "1px" }}>{s.city}, {s.state} · {s.facilities} site{s.facilities !== 1 ? "s" : ""}</div>
+                      </div>
+                      <span style={{ fontSize: "9px", color: "#2dd4bf", fontFamily: "JetBrains Mono", flexShrink: 0, marginLeft: "8px" }}>FQHC</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Type — always blank, user must choose */}
