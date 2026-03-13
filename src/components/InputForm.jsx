@@ -98,13 +98,17 @@ export default function InputForm({ onAnalyze, isLoading }) {
       state: fqhc.state,
       type: org.type || "FQHC",
       facilities: String(fqhc.facilities || ""),
+      counties: fqhc.counties || "",
+      population: fqhc.population || "",
     };
     setOrg(filled);
     setSelectedState(fqhc.state);
     setShowSuggestions(false);
     setAutoFilled(true);
     setShowBanner(false);
-    runAiEnrichment(fqhc.name, fqhc.state, filled.type, filled.counties || "", filled, {});
+    // Counties from HRSA = verified; population estimate = yellow
+    setConfidence({ counties: "green", population: "yellow" });
+    runAiEnrichment(fqhc.name, fqhc.state, filled.type, filled.counties, filled, { counties: "green", population: "yellow" });
   };
 
   const update = (k, v) => {
