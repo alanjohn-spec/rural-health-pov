@@ -118,11 +118,17 @@ async function callAnalyze(system, userContent, max_tokens, model) {
     throw new Error(err.error || "Server error " + response.status);
   }
   const data = await response.json();
+  // Surface stop_reason so we know if response was truncated
+  const stopReason = data.stop_reason;
   const text = data.content?.find(b => b.type === "text")?.text || data.content?.[0]?.text || "";
+  if (!text) throw new Error("Empty response from AI. Please try again.");
+  if (stopReason === "max_tokens") throw new Error("Response truncated — please try again (the model hit the token limit).");
   try {
     return extractJSON(text);
-  } catch {
-    throw new Error("Failed to parse AI response. Please try again.");
+  } catch (e) {
+    // Surface a snippet of the raw response to help diagnose format issues
+    const preview = text.slice(0, 120).replace(/\n/g, " ");
+    throw new Error(`Parse error: ${e.message}. Response preview: "${preview}"`);
   }
 }
 
@@ -179,7 +185,7 @@ Return ONLY this JSON:
 
   progress(5, "Retrieving county health indicators...");
   const phase1Content = [...docBlocks, { type: "text", text: phase1Prompt }];
-  const phase1 = await callAnalyze(phase1System, phase1Content, 1800, "haiku");
+  const phase1 = await callAnalyze(phase1System, phase1Content, 2500, "haiku");
   progress(45, "Health data complete — analyzing funding strategy...");
 
   // ── PHASE 2: Sonnet — strategy layer (initiatives, RHTP, metrics, score) ──────
@@ -255,7 +261,7 @@ Return ONLY this JSON (do NOT repeat landscape or the basic gap fields — only 
 
   progress(50, "Mapping RHTP funding pathways...");
   const phase2Content = [...docBlocks, { type: "text", text: phase2Prompt }];
-  const phase2 = await callAnalyze(phase2System, phase2Content, 2800, "sonnet");
+  const phase2 = await callAnalyze(phase2System, phase2Content, 4000, "sonnet");
   progress(90, "Calculating opportunity score...");
 
   // ── MERGE: combine Phase 1 data with Phase 2 strategy ─────────────────────────

@@ -17,6 +17,8 @@ export default async function handler(req, res) {
 
   try {
     const { messages, system, max_tokens = 4000, model } = req.body;
+    // Cap at 8192 for safety; Sonnet 4 and Haiku 4.5 both support up to 8192 output tokens
+    const safeMaxTokens = Math.min(Number(max_tokens) || 4000, 8192);
 
     // Model routing: caller specifies "haiku" or "sonnet"; default to sonnet
     const MODEL_MAP = {
@@ -34,7 +36,7 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: selectedModel,
-        max_tokens,
+        max_tokens: safeMaxTokens,
         system,
         messages
       })
