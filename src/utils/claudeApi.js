@@ -126,7 +126,7 @@ Strategic Priorities: ${orgData.priorities || "not specified"}`;
       uploadedDocs.map(d => "- " + d.name + " [" + d.type + (d.type === "pdf" ? ", attached natively" : d.content ? ", " + d.content.substring(0, 80) + "..." : ", no content") + "]").join("\n")
     : "";
 
-  // ── PHASE 1: Haiku — data gathering (landscape + gap identification) ──────────
+  // ── PHASE 1: Haiku — county health data (landscape + gaps) ───────────────────
   const phase1System = `You are a US Rural Health Data Analyst producing the evidence layer for a McKinsey-style strategy brief.
 Rules:
 1. Name exact counties always — never "rural areas" or generic terms.
@@ -144,49 +144,70 @@ Return ONLY this JSON (4 keyFindings, 4-5 healthIndicators, 4-5 gaps):
   progress(5, "Retrieving county health indicators...");
   const phase1Content = [...docBlocks, { type: "text", text: phase1Prompt }];
   const phase1 = await callAnalyze(phase1System, phase1Content, 2500, "haiku");
-  progress(45, "Health data complete — analyzing funding strategy...");
+  progress(35, "Health data complete — building RHTP strategy...");
 
-  // ── PHASE 2: Sonnet — strategy layer (initiatives, RHTP, metrics, score) ──────
-  const insufficientGaps = (phase1.gaps || []).filter(g => g.dataStatus === "INSUFFICIENT DATA").map(g => g.domain);
+  // ── PHASE 2: Sonnet — strategic intelligence (RHTP, score, heatmap) ──────────
+  const modeledGaps = (phase1.gaps || []).filter(g => g.dataStatus === "MODELED PROJECTION").map(g => g.domain);
 
-  // Pass only what Phase 2 needs from Phase 1 (not full pretty-printed JSON)
   const phase1Summary = {
     summary: phase1.landscape?.summary || "",
     gaps: (phase1.gaps || []).map(g => ({ domain: g.domain, severity: g.severity, dataStatus: g.dataStatus }))
   };
 
-  const phase2System = `You are a US Rural Health Strategy Advisor (McKinsey-style analyst) producing the strategy layer of a transformation brief for healthcare executives and policymakers.
+  const phase2System = `You are a US Rural Health Strategy Advisor (McKinsey-style analyst) producing the strategic intelligence layer of a transformation brief for healthcare executives and policymakers.
 Tone: data-driven, policy-aware, executive-friendly. No marketing language. Use ranges for funding estimates. Neutral and credible.
 Rules:
 1. Specific to exact counties — never generic. Label inferences: "DERIVED ESTIMATE" or "MODELED PROJECTION".
 2. PRIMARY FUNDING 2026: $50B RHTP (P.L. 119-21), awarded to all 50 states Dec 29, 2025 ($10B/year 2026-2030). Surface state RHTP subrecipient pathway first. Secondary: HRSA/SAMHSA/CDC grants. For FQHCs/Rural Hospitals: flag Medicaid sustainability risk (P.L. 119-21 cuts $911B federal Medicaid over 10 years, backloaded post-2030).
 3. Use state-specific RHTP award amount, priority areas, lead agency, FQHC pathway (typically via state primary care association).
-4. Initiative categories: Behavioral Health Access, Workforce Development, Telehealth Expansion, Chronic Disease Prevention, Health IT Modernization, Innovative Care Models.
-5. Executive Snapshot must allow a healthcare executive to grasp the full picture in under 30 seconds.
-6. Implementation timeline: 3 phases — 0–6 months (planning/applications), 6–18 months (implementation), 18–36 months (scale/sustainability).
 Respond ONLY with valid JSON. No markdown, no preamble.`;
 
   const phase2Prompt = `ORGANIZATION: ${orgContext}
 
 PHASE 1 GAPS: ${JSON.stringify(phase1Summary)}
-${insufficientGaps.length > 0 ? `NEEDS DEEPER INFERENCE: ${insufficientGaps.join(", ")}` : ""}
+${modeledGaps.length > 0 ? `LOW-CONFIDENCE AREAS (MODELED PROJECTION): ${modeledGaps.join(", ")}` : ""}
 
 Return ONLY this JSON:
-{"executiveSnapshot":{"topOpportunities":[string],"estimatedFundingRange":string,"urgentAction":string,"thirtySecondSummary":string},"opportunityHeatmap":[{"domain":string,"gapSeverity":"Low|Moderate|High|Critical","fundingAlignment":"Strong|Moderate|Limited","primaryProgram":string}],"gapEnhancements":[{"domain":"(match Phase 1 domain)","communityImpact":string,"federalMandateLink":string,"medicaidRiskFlag":boolean,"medicaidContext":string|null}],"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"problem":string,"approach":string,"outcome":string,"federal_alignment":[string],"federalMandateContext":string,"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"implementationTimeline":{"phase1":{"label":"0–6 months","focus":string,"actions":[string]},"phase2":{"label":"6–18 months","focus":string,"actions":[string]},"phase3":{"label":"18–36 months","focus":string,"actions":[string]}},"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"method":string,"source":string,"domain":string,"timeframe":string}],"technologyEnablement":{"summary":string,"capabilities":[{"area":string,"description":string}]},"opportunityScore":{"total":number,"interpretation":"HIGH OPPORTUNITY|MODERATE OPPORTUNITY|EMERGING OPPORTUNITY","components":[{"name":string,"score":number,"description":string}],"stateRHTPReadiness":{"score":number,"allocation":string|null,"priorityAreaAlignment":[string],"subrecipientPathway":string|null,"urgentAction":string},"summary":string}}`;
+{"executiveSnapshot":{"topOpportunities":[string],"estimatedFundingRange":string,"urgentAction":string,"thirtySecondSummary":string},"opportunityHeatmap":[{"domain":string,"gapSeverity":"Low|Moderate|High|Critical","fundingAlignment":"Strong|Moderate|Limited","primaryProgram":string}],"gapEnhancements":[{"domain":"(match Phase 1 domain)","communityImpact":string,"federalMandateLink":string,"medicaidRiskFlag":boolean,"medicaidContext":string|null}],"opportunityScore":{"total":number,"interpretation":"HIGH OPPORTUNITY|MODERATE OPPORTUNITY|EMERGING OPPORTUNITY","components":[{"name":string,"score":number,"description":string}],"stateRHTPReadiness":{"score":number,"allocation":string|null,"priorityAreaAlignment":[string],"subrecipientPathway":string|null,"urgentAction":string},"summary":string}}`;
 
-  progress(50, "Mapping RHTP funding pathways...");
+  progress(40, "Mapping RHTP funding pathways...");
   const phase2Content = [...docBlocks, { type: "text", text: phase2Prompt }];
-  const phase2 = await callAnalyze(phase2System, phase2Content, 4000, "sonnet");
-  progress(90, "Calculating opportunity score...");
+  const phase2 = await callAnalyze(phase2System, phase2Content, 1800, "sonnet");
+  progress(65, "Opportunity score complete — generating initiatives...");
 
-  // ── MERGE: combine Phase 1 data with Phase 2 strategy ─────────────────────────
+  // ── PHASE 3: Haiku — structured data (initiatives, timeline, metrics, tech) ───
+  const phase3System = `You are a US Rural Health Implementation Planner generating structured, county-specific action plans for healthcare executives.
+Rules:
+1. Name exact counties — never generic terms. Tie every initiative to a specific gap domain.
+2. Initiative categories: Behavioral Health Access, Workforce Development, Telehealth Expansion, Chronic Disease Prevention, Health IT Modernization, Innovative Care Models.
+3. Implementation timeline: 3 phases — 0–6 months (planning/applications), 6–18 months (implementation), 18–36 months (scale/sustainability).
+4. For funding, use ranges (never exact figures). Reference RHTP, HRSA, SAMHSA, CDC, CMS programs by name.
+5. Metrics must include realistic baselines and targets with data sources.
+Respond ONLY with valid JSON. No markdown, no preamble.`;
+
+  const phase3Prompt = `ORGANIZATION: ${orgContext}
+
+STRATEGIC CONTEXT:
+- Opportunity Score: ${phase2.opportunityScore?.total || "N/A"} (${phase2.opportunityScore?.interpretation || ""})
+- RHTP Readiness: ${phase2.opportunityScore?.stateRHTPReadiness?.urgentAction || ""}
+- Top Opportunities: ${(phase2.executiveSnapshot?.topOpportunities || []).join("; ")}
+- Gap Domains: ${(phase1.gaps || []).map(g => g.domain + " (severity " + g.severity + ")").join(", ")}
+
+Return ONLY this JSON (4-5 initiatives, 3-4 metrics per domain, 3 timeline phases):
+{"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"problem":string,"approach":string,"outcome":string,"federal_alignment":[string],"federalMandateContext":string,"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"implementationTimeline":{"phase1":{"label":"0–6 months","focus":string,"actions":[string]},"phase2":{"label":"6–18 months","focus":string,"actions":[string]},"phase3":{"label":"18–36 months","focus":string,"actions":[string]}},"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"method":string,"source":string,"domain":string,"timeframe":string}],"technologyEnablement":{"summary":string,"capabilities":[{"area":string,"description":string}]}}`;
+
+  progress(70, "Building implementation roadmap...");
+  const phase3 = await callAnalyze(phase3System, [{ type: "text", text: phase3Prompt }], 2500, "haiku");
+  progress(90, "Finalizing report...");
+
+  // ── MERGE: combine all three phases ──────────────────────────────────────────
   const gapMap = {};
   (phase2.gapEnhancements || []).forEach(e => { gapMap[e.domain] = e; });
 
   const mergedGaps = (phase1.gaps || []).map(gap => ({
     ...gap,
     ...(gapMap[gap.domain] || {}),
-    domain: gap.domain // ensure domain isn't overwritten
+    domain: gap.domain
   }));
 
   return {
@@ -194,10 +215,10 @@ Return ONLY this JSON:
     gaps: mergedGaps,
     executiveSnapshot: phase2.executiveSnapshot || null,
     opportunityHeatmap: phase2.opportunityHeatmap || [],
-    initiatives: phase2.initiatives || [],
-    implementationTimeline: phase2.implementationTimeline || null,
-    metrics: phase2.metrics || [],
-    technologyEnablement: phase2.technologyEnablement || null,
+    initiatives: phase3.initiatives || [],
+    implementationTimeline: phase3.implementationTimeline || null,
+    metrics: phase3.metrics || [],
+    technologyEnablement: phase3.technologyEnablement || null,
     opportunityScore: phase2.opportunityScore || {}
   };
 }

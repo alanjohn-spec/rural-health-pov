@@ -65,7 +65,7 @@ export default function App() {
           </div>
 
           <p style={{ color: "#334155", fontSize: "11px", fontFamily: "JetBrains Mono" }}>
-            {progress.pct < 45 ? "↳ Phase 1 — Haiku: county health data retrieval" : "↳ Phase 2 — Sonnet: RHTP strategy & opportunity score"}
+            {progress.pct < 36 ? "↳ Phase 1 — Haiku: county health data retrieval" : progress.pct < 66 ? "↳ Phase 2 — Sonnet: RHTP strategy & opportunity score" : "↳ Phase 3 — Haiku: initiatives & implementation roadmap"}
           </p>
         </div>
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
