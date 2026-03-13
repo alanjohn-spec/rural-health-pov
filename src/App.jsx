@@ -10,15 +10,18 @@ export default function App() {
   const [analysisData, setAnalysisData] = useState(null);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [progress, setProgress] = useState({ pct: 0, label: "Starting analysis..." });
 
   const handleAnalyze = async ({ org: orgData, docs }) => {
     setOrg(orgData);
     setError(null);
     setIsLoading(true);
+    setProgress({ pct: 0, label: "Starting analysis..." });
     setView("loading");
 
     try {
-      const result = await analyzeOrg(orgData, docs);
+      const result = await analyzeOrg(orgData, docs, (p) => setProgress(p));
+      setProgress({ pct: 100, label: "Complete!" });
       setAnalysisData(result);
       setView("summary");
     } catch (err) {
@@ -40,32 +43,32 @@ export default function App() {
   if (view === "loading") {
     return (
       <div className="grid-bg" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div className="fade-in" style={{ textAlign: "center" }}>
+        <div className="fade-in" style={{ textAlign: "center", width: "100%", maxWidth: "360px", padding: "0 24px" }}>
           <div style={{ position: "relative", width: "56px", height: "56px", margin: "0 auto 24px" }}>
             <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "2px solid rgba(45,212,191,0.15)" }} />
             <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "2px solid transparent", borderTopColor: "#2dd4bf", animation: "spin 0.8s linear infinite" }} />
           </div>
           <div className="section-label" style={{ marginBottom: "12px" }}>ANALYSIS IN PROGRESS</div>
-          <h2 className="display-heading" style={{ fontSize: "22px", color: "white", margin: "0 0 8px" }}>{org?.name}</h2>
-          <p style={{ color: "#475569", fontSize: "13px", maxWidth: "280px", margin: "0 auto 24px" }}>
-            Analyzing rural health gaps, workforce data, and federal funding opportunities...
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "300px", margin: "0 auto", textAlign: "left" }}>
-            {[
-              "Retrieving county health indicators",
-              "Analyzing provider shortage data",
-              "Mapping federal funding programs",
-              "Generating initiative recommendations",
-              "Calculating opportunity score",
-            ].map((step, i) => (
-              <div key={i} className="pulse-dot" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "11px", color: "#334155", fontFamily: "JetBrains Mono", animationDelay: `${i * 0.3}s` }}>
-                <div style={{ width: "4px", height: "4px", borderRadius: "50%", background: "#2dd4bf", flexShrink: 0 }} />
-                ↳ {step}
-              </div>
-            ))}
+          <h2 className="display-heading" style={{ fontSize: "22px", color: "white", margin: "0 0 20px" }}>{org?.name}</h2>
+
+          {/* Progress bar */}
+          <div style={{ background: "rgba(45,212,191,0.08)", borderRadius: "999px", height: "6px", marginBottom: "10px", overflow: "hidden" }}>
+            <div style={{
+              height: "100%", borderRadius: "999px", background: "#2dd4bf",
+              width: `${progress.pct}%`,
+              transition: "width 0.6s ease"
+            }} />
           </div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px" }}>
+            <span style={{ fontSize: "11px", color: "#475569", fontFamily: "JetBrains Mono" }}>{progress.label}</span>
+            <span style={{ fontSize: "11px", color: "#2dd4bf", fontFamily: "JetBrains Mono" }}>{progress.pct}%</span>
+          </div>
+
+          <p style={{ color: "#334155", fontSize: "11px", fontFamily: "JetBrains Mono" }}>
+            {progress.pct < 45 ? "↳ Phase 1 — Haiku: county health data retrieval" : "↳ Phase 2 — Sonnet: RHTP strategy & opportunity score"}
+          </p>
         </div>
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } } @keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }`}</style>
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
     );
   }

@@ -117,7 +117,8 @@ async function callAnalyze(system, userContent, max_tokens, model) {
   }
 }
 
-export async function analyzeOrg(orgData, uploadedDocs) {
+export async function analyzeOrg(orgData, uploadedDocs, onProgress) {
+  const progress = (pct, label) => onProgress?.({ pct, label });
   const counties = orgData.counties || "unknown counties";
   const state = orgData.state || "unknown state";
   const orgContext = `Name: ${orgData.name}
@@ -167,8 +168,10 @@ Return ONLY this JSON:
   ]
 }`;
 
+  progress(5, "Retrieving county health indicators...");
   const phase1Content = [...docBlocks, { type: "text", text: phase1Prompt }];
   const phase1 = await callAnalyze(phase1System, phase1Content, 1800, "haiku");
+  progress(45, "Health data complete — analyzing funding strategy...");
 
   // ── PHASE 2: Sonnet — strategy layer (initiatives, RHTP, metrics, score) ──────
   const insufficientGaps = (phase1.gaps || []).filter(g => g.dataStatus === "INSUFFICIENT DATA").map(g => g.domain);
@@ -241,8 +244,10 @@ Return ONLY this JSON (do NOT repeat landscape or the basic gap fields — only 
   }
 }`;
 
+  progress(50, "Mapping RHTP funding pathways...");
   const phase2Content = [...docBlocks, { type: "text", text: phase2Prompt }];
   const phase2 = await callAnalyze(phase2System, phase2Content, 2800, "sonnet");
+  progress(90, "Calculating opportunity score...");
 
   // ── MERGE: combine Phase 1 data with Phase 2 strategy ─────────────────────────
   const gapMap = {};
