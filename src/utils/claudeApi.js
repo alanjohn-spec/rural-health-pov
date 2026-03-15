@@ -76,7 +76,7 @@ function extractJSON(text) {
   return JSON.parse(s.slice(start, end + 1));
 }
 
-async function callAnalyze(system, userContent, max_tokens, model) {
+async function callAnalyze(system, userContent, max_tokens, model, track = null) {
   const response = await fetch("/api/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -84,7 +84,8 @@ async function callAnalyze(system, userContent, max_tokens, model) {
       system,
       messages: [{ role: "user", content: userContent }],
       max_tokens,
-      model
+      model,
+      ...(track ? { track } : {})
     })
   });
   if (!response.ok) {
@@ -143,7 +144,9 @@ Return ONLY this JSON (3 keyFindings, 4 healthIndicators, 4 gaps, all string val
 
   progress(5, "Retrieving county health indicators...");
   const phase1Content = [...docBlocks, { type: "text", text: phase1Prompt }];
-  const phase1 = await callAnalyze(phase1System, phase1Content, 2500, "haiku");
+  const phase1 = await callAnalyze(phase1System, phase1Content, 2500, "haiku", {
+    orgName: orgData.name, state: orgData.state, orgType: orgData.type, reportType: "Summary Report"
+  });
   progress(35, "Health data complete — building RHTP strategy...");
 
   // ── PHASE 2: Sonnet — strategic intelligence (RHTP, score, heatmap) ──────────
@@ -235,7 +238,9 @@ Return ONLY this JSON (3 initiatives, 5 metrics total, 2 actions per timeline ph
 {"initiatives":[{"id":1,"name":string,"category":string,"countyContext":string,"approach":string,"outcome":string,"federal_alignment":[string],"fundingStrategy":"STATE_RHTP_PRIMARY|FEDERAL_GRANT|BOTH","stateRHTPAlignment":string|null,"priority":"HIGH|MEDIUM|LOW","timeline":string,"estimatedFundingRange":string}],"implementationTimeline":{"phase1":{"label":"0–6 months","focus":string,"actions":[string]},"phase2":{"label":"6–18 months","focus":string,"actions":[string]},"phase3":{"label":"18–36 months","focus":string,"actions":[string]}},"metrics":[{"name":string,"baseline":number,"target":number,"unit":string,"source":string,"domain":string,"timeframe":string}],"technologyEnablement":{"summary":string,"capabilities":[{"area":string,"description":string}]}}`;
 
   progress(20, "Generating initiatives & roadmap...");
-  const phase3 = await callAnalyze(phase3System, [{ type: "text", text: phase3Prompt }], 3500, "haiku");
+  const phase3 = await callAnalyze(phase3System, [{ type: "text", text: phase3Prompt }], 3500, "haiku", {
+    orgName: orgData.name, state: orgData.state, orgType: orgData.type, reportType: "Full Report"
+  });
   progress(100, "Full report ready.");
 
   return {
