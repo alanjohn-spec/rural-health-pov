@@ -76,7 +76,7 @@ function extractJSON(text) {
   return JSON.parse(s.slice(start, end + 1));
 }
 
-async function callAnalyze(system, userContent, max_tokens, model, track = null) {
+async function callAnalyze(system, userContent, max_tokens, model, track = null) { // v2
   const response = await fetch("/api/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
