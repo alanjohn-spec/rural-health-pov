@@ -17,16 +17,30 @@ export default async function handler(req, res) {
   if (!adminPassword) return res.status(503).json({ error: "ADMIN_PASSWORD not configured on server" });
   if (password !== adminPassword) return res.status(401).json({ error: "Unauthorized" });
 
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    return res.status(503).json({ error: "SUPABASE_URL / SUPABASE_SERVICE_KEY not configured" });
+  }
+
   try {
-    const { list, fetch: blobFetch } = await import("@vercel/blob");
-    const { blobs } = await list({ prefix: "events/", limit: 5000 });
-    // Sort newest first
-    blobs.sort((a, b) => b.uploadedAt - a.uploadedAt);
-    const events = await Promise.all(
-      blobs.map(b => fetch(b.url).then(r => r.json()).catch(() => null))
+    const r = await fetch(
+      `${supabaseUrl}/rest/v1/events?order=created_at.desc&limit=5000`,
+      { headers: { "apikey": supabaseKey, "Authorization": `Bearer ${supabaseKey}` } }
     );
-    res.status(200).json({ events: events.filter(Boolean) });
+    const rows = await r.json();
+    // Normalise column names for the dashboard
+    const events = rows.map(row => ({
+      action: row.action,
+      orgName: row.org_name,
+      state: row.state,
+      orgType: row.org_type,
+      ip: row.ip,
+      timestamp: row.created_at,
+    }));
+    res.status(200).json({ events });
   } catch {
-    res.status(200).json({ events: [], warning: "Vercel Blob not configured — no events stored yet" });
+    res.status(200).json({ events: [], warning: "Could not reach Supabase" });
   }
 }
