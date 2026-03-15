@@ -37,12 +37,12 @@ export default function App() {
     setIsLoading(true);
     setProgress({ pct: 0, label: "Starting analysis..." });
     setView("loading");
+    trackEvent("report_generated", orgData); // track at start — captures all attempts
 
     try {
       const result = await analyzeOrg(orgData, docs, (p) => setProgress(p));
       setProgress({ pct: 100, label: "Complete!" });
       setAnalysisData(result);
-      trackEvent("report_generated", orgData);
       setView("summary");
     } catch (err) {
       setError(err.message);
