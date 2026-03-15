@@ -18,12 +18,15 @@ export default async function handler(req, res) {
   if (password !== adminPassword) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    const { kv } = await import("@vercel/kv");
-    const raw = await kv.lrange("rh_events", 0, 4999);
-    const events = raw.map(e => (typeof e === "string" ? JSON.parse(e) : e));
-    res.status(200).json({ events });
-  } catch (err) {
-    // KV not configured
-    res.status(200).json({ events: [], warning: "Vercel KV not configured — no events stored yet" });
+    const { list, fetch: blobFetch } = await import("@vercel/blob");
+    const { blobs } = await list({ prefix: "events/", limit: 5000 });
+    // Sort newest first
+    blobs.sort((a, b) => b.uploadedAt - a.uploadedAt);
+    const events = await Promise.all(
+      blobs.map(b => fetch(b.url).then(r => r.json()).catch(() => null))
+    );
+    res.status(200).json({ events: events.filter(Boolean) });
+  } catch {
+    res.status(200).json({ events: [], warning: "Vercel Blob not configured — no events stored yet" });
   }
 }

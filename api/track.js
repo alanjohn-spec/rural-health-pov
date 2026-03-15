@@ -1,5 +1,5 @@
-// api/track.js — Fire-and-forget event logging to Vercel KV
-// Requires Vercel KV storage connected in dashboard (Storage → Create KV)
+// api/track.js — Fire-and-forget event logging to Vercel Blob
+// Requires Vercel Blob connected in dashboard (Storage → Blob)
 
 export const config = { maxDuration: 10 };
 
@@ -24,12 +24,11 @@ export default async function handler(req, res) {
   };
 
   try {
-    // Dynamically import so the function still deploys even if KV isn't configured
-    const { kv } = await import("@vercel/kv");
-    await kv.lpush("rh_events", JSON.stringify(event));
-    await kv.ltrim("rh_events", 0, 4999); // keep last 5000 events
+    const { put } = await import("@vercel/blob");
+    const filename = `events/${event.timestamp.replace(/[:.]/g, "-")}-${Math.random().toString(36).slice(2, 7)}.json`;
+    await put(filename, JSON.stringify(event), { access: "public", addRandomSuffix: false });
   } catch {
-    // KV not configured — silently skip, tracking is non-critical
+    // Blob not configured — silently skip
   }
 
   res.status(200).json({ ok: true });
