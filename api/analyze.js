@@ -16,31 +16,8 @@ export default async function handler(req, res) {
   if (!apiKey) return res.status(500).json({ error: "API key not configured on server" });
 
   try {
-    const { messages, system, max_tokens = 4000, model, track } = req.body;
+    const { messages, system, max_tokens = 4000, model } = req.body;
 
-    // Send tracking email on Phase 1 only (background, non-blocking)
-    console.log("track payload:", !!track, "resend key:", !!process.env.RESEND_API_KEY);
-    if (track && process.env.RESEND_API_KEY) {
-      fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${process.env.RESEND_API_KEY}` },
-        body: JSON.stringify({
-          from: "Rural Health POV <onboarding@resend.dev>",
-          to: ["alan.john@flowtogen.com"],
-          subject: `${track.reportType} — ${track.orgName} (${track.state})`,
-          html: `<div style="font-family:monospace;padding:20px;background:#0a0a0f;color:#e2e8f0;border-radius:8px">
-            <h2 style="color:#2dd4bf;margin:0 0 16px">Rural Health POV · New Report</h2>
-            <table style="border-collapse:collapse">
-              <tr><td style="padding:4px 16px 4px 0;color:#64748b">Report Type</td><td style="color:#fff;font-weight:600">${track.reportType}</td></tr>
-              <tr><td style="padding:4px 16px 4px 0;color:#64748b">Organization</td><td style="color:#fff">${track.orgName}</td></tr>
-              <tr><td style="padding:4px 16px 4px 0;color:#64748b">State</td><td style="color:#fff">${track.state}</td></tr>
-              <tr><td style="padding:4px 16px 4px 0;color:#64748b">Org Type</td><td style="color:#fff">${track.orgType}</td></tr>
-              <tr><td style="padding:4px 16px 4px 0;color:#64748b">IP</td><td style="color:#94a3b8">${(req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim()}</td></tr>
-            </table>
-          </div>`,
-        }),
-      }).catch(() => {});
-    }
     // Cap at 8192 for safety; Sonnet 4 and Haiku 4.5 both support up to 8192 output tokens
     const safeMaxTokens = Math.min(Number(max_tokens) || 4000, 8192);
 
