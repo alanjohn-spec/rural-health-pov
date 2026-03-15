@@ -18,22 +18,34 @@ export default async function handler(req, res) {
   const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (supabaseUrl && supabaseKey) {
-    await fetch(`${supabaseUrl}/rest/v1/events`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": supabaseKey,
-        "Authorization": `Bearer ${supabaseKey}`,
-        "Prefer": "return=minimal",
-      },
-      body: JSON.stringify({
-        action,
-        org_name: orgName,
-        state: state || "",
-        org_type: orgType || "",
-        ip: (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown",
-      }),
-    }).catch(() => {}); // silent fail
+    try {
+      const r = await fetch(`${supabaseUrl}/rest/v1/events`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": supabaseKey,
+          "Authorization": `Bearer ${supabaseKey}`,
+          "Prefer": "return=minimal",
+        },
+        body: JSON.stringify({
+          action,
+          org_name: orgName,
+          state: state || "",
+          org_type: orgType || "",
+          ip: (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown",
+        }),
+      });
+      if (!r.ok) {
+        const body = await r.text();
+        console.error("Supabase insert failed:", r.status, body);
+        return res.status(200).json({ ok: false, debug: `${r.status}: ${body}` });
+      }
+    } catch (err) {
+      console.error("Supabase fetch error:", err.message);
+      return res.status(200).json({ ok: false, debug: err.message });
+    }
+  } else {
+    console.error("Supabase env vars missing — supabaseUrl:", !!supabaseUrl, "supabaseKey:", !!supabaseKey);
   }
 
   res.status(200).json({ ok: true });
