@@ -19,6 +19,7 @@ export default async function handler(req, res) {
     const { messages, system, max_tokens = 4000, model, track } = req.body;
 
     // Send tracking email on Phase 1 only (background, non-blocking)
+    console.log("track payload:", !!track, "resend key:", !!process.env.RESEND_API_KEY);
     if (track && process.env.RESEND_API_KEY) {
       fetch("https://api.resend.com/emails", {
         method: "POST",
