@@ -14,8 +14,8 @@ export default async function handler(req, res) {
   const { action, orgName, state, orgType } = req.body || {};
   if (!action || !orgName) return res.status(400).json({ error: "Missing fields" });
 
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (supabaseUrl && supabaseKey) {
     await fetch(`${supabaseUrl}/rest/v1/events`, {

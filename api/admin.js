@@ -17,11 +17,11 @@ export default async function handler(req, res) {
   if (!adminPassword) return res.status(503).json({ error: "ADMIN_PASSWORD not configured on server" });
   if (password !== adminPassword) return res.status(401).json({ error: "Unauthorized" });
 
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
-    return res.status(503).json({ error: "SUPABASE_URL / SUPABASE_SERVICE_KEY not configured" });
+    return res.status(503).json({ error: "Supabase env vars not configured" });
   }
 
   try {
