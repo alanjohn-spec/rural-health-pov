@@ -183,12 +183,6 @@ export default function App() {
         </div>
       )}
       <InputForm onAnalyze={handleAnalyze} isLoading={isLoading} />
-      <div style={{ textAlign: "center", paddingBottom: "24px" }}>
-        <button
-          onClick={() => { window.location.hash = "admin"; setView("admin"); }}
-          style={{ background: "none", border: "none", color: "rgba(71,85,105,0.4)", fontSize: "10px", cursor: "pointer", fontFamily: "JetBrains Mono" }}
-        >admin</button>
-      </div>
     </>
   );
 }
