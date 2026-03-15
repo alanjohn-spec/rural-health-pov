@@ -17,35 +17,28 @@ export default async function handler(req, res) {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (supabaseUrl && supabaseKey) {
-    try {
-      const r = await fetch(`${supabaseUrl}/rest/v1/events`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": supabaseKey,
-          "Authorization": `Bearer ${supabaseKey}`,
-          "Prefer": "return=minimal",
-        },
-        body: JSON.stringify({
-          action,
-          org_name: orgName,
-          state: state || "",
-          org_type: orgType || "",
-          ip: (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown",
-        }),
-      });
-      if (!r.ok) {
-        const body = await r.text();
-        console.error("Supabase insert failed:", r.status, body);
-        return res.status(200).json({ ok: false, debug: `${r.status}: ${body}` });
-      }
-    } catch (err) {
-      console.error("Supabase fetch error:", err.message);
-      return res.status(200).json({ ok: false, debug: err.message });
+  if (!supabaseUrl || !supabaseKey) {
+    console.error("Supabase env vars missing");
+    return res.status(200).json({ ok: false, debug: "env vars missing" });
+  }
+
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { error } = await supabase.from("events").insert({
+      action,
+      org_name: orgName,
+      state: state || "",
+      org_type: orgType || "",
+      ip: (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown",
+    });
+    if (error) {
+      console.error("Supabase insert error:", error.message);
+      return res.status(200).json({ ok: false, debug: error.message });
     }
-  } else {
-    console.error("Supabase env vars missing — supabaseUrl:", !!supabaseUrl, "supabaseKey:", !!supabaseKey);
+  } catch (err) {
+    console.error("Supabase client error:", err.message);
+    return res.status(200).json({ ok: false, debug: err.message });
   }
 
   res.status(200).json({ ok: true });
