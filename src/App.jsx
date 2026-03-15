@@ -10,22 +10,14 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 function trackEvent(action, orgData) {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
-  // Write directly from browser — bypasses Vercel network issues
-  fetch(`${SUPABASE_URL}/rest/v1/events`, {
+  fetch(`${BASE}/api/email`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "apikey": SUPABASE_ANON_KEY,
-      "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-      "Prefer": "return=minimal",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      action,
-      org_name: orgData?.name || "",
+      reportType: action === "report_generated" ? "Summary Report" : "Full Report",
+      orgName: orgData?.name || "",
       state: orgData?.state || "",
-      org_type: orgData?.type || "",
-      ip: "browser",
+      orgType: orgData?.type || "",
     }),
   }).catch(() => {});
 }
