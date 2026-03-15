@@ -2,10 +2,28 @@ import { useState } from "react";
 import InputForm from "./components/InputForm";
 import SummaryReport from "./components/SummaryReport";
 import DetailedReport from "./components/DetailedReport";
+import AdminPage from "./components/AdminPage";
 import { analyzeOrg, analyzeOrgDetail } from "./utils/claudeApi";
 
+const BASE = import.meta.env.VITE_API_BASE || "";
+
+function trackEvent(action, orgData) {
+  // Fire-and-forget — never blocks the UI
+  fetch(`${BASE}/api/track`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action,
+      orgName: orgData?.name || "",
+      state: orgData?.state || "",
+      orgType: orgData?.type || "",
+    }),
+  }).catch(() => {}); // silently ignore errors
+}
+
 export default function App() {
-  const [view, setView] = useState("form"); // form | loading | summary | detailLoading | detail
+  const [view, setView] = useState(window.location.hash === "#admin" ? "admin" : "form");
+  // form | loading | summary | detailLoading | detail | admin
   const [org, setOrg] = useState(null);
   const [analysisData, setAnalysisData] = useState(null);
   const [error, setError] = useState(null);
@@ -24,6 +42,7 @@ export default function App() {
       const result = await analyzeOrg(orgData, docs, (p) => setProgress(p));
       setProgress({ pct: 100, label: "Complete!" });
       setAnalysisData(result);
+      trackEvent("report_generated", orgData);
       setView("summary");
     } catch (err) {
       setError(err.message);
@@ -45,6 +64,7 @@ export default function App() {
     try {
       const detail = await analyzeOrgDetail(org, analysisData, (p) => setDetailProgress(p));
       setAnalysisData(prev => ({ ...prev, ...detail }));
+      trackEvent("report_detail_viewed", org);
       setView("detail");
     } catch (err) {
       setError(err.message);
@@ -58,6 +78,11 @@ export default function App() {
     setError(null);
     setOrg(null);
   };
+
+  // ── ADMIN ──
+  if (view === "admin") {
+    return <AdminPage onExit={() => { window.location.hash = ""; setView("form"); }} />;
+  }
 
   // ── SUMMARY LOADING ──
   if (view === "loading") {
@@ -158,6 +183,12 @@ export default function App() {
         </div>
       )}
       <InputForm onAnalyze={handleAnalyze} isLoading={isLoading} />
+      <div style={{ textAlign: "center", paddingBottom: "24px" }}>
+        <button
+          onClick={() => { window.location.hash = "admin"; setView("admin"); }}
+          style={{ background: "none", border: "none", color: "rgba(71,85,105,0.4)", fontSize: "10px", cursor: "pointer", fontFamily: "JetBrains Mono" }}
+        >admin</button>
+      </div>
     </>
   );
 }
