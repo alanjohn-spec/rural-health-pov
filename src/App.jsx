@@ -6,19 +6,28 @@ import AdminPage from "./components/AdminPage";
 import { analyzeOrg, analyzeOrgDetail } from "./utils/claudeApi";
 
 const BASE = import.meta.env.VITE_API_BASE || "";
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 function trackEvent(action, orgData) {
-  // Fire-and-forget — never blocks the UI
-  fetch(`${BASE}/api/track`, {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+  // Write directly from browser — bypasses Vercel network issues
+  fetch(`${SUPABASE_URL}/rest/v1/events`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+      "Prefer": "return=minimal",
+    },
     body: JSON.stringify({
       action,
-      orgName: orgData?.name || "",
+      org_name: orgData?.name || "",
       state: orgData?.state || "",
-      orgType: orgData?.type || "",
+      org_type: orgData?.type || "",
+      ip: "browser",
     }),
-  }).catch(() => {}); // silently ignore errors
+  }).catch(() => {});
 }
 
 export default function App() {
